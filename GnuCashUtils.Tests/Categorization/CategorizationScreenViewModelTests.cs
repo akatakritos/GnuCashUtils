@@ -214,4 +214,24 @@ public class CategorizationScreenViewModelTests
         vm.Rows.Count(x => !x.IsValid).Should().Be(2);
         vm.InvalidCount.Should().Be(2);
     }
+
+    [Fact]
+    public async Task ARuleMatchOverridesTheClassifierPrediction()
+    {
+        _fixture.AppConfig.Rules.Add(new ClassificationRule
+        {
+            Name = "Gas Station Override",
+            Description = "Gas Station",
+            Category = "Expenses:Groceries",
+        });
+        var vm = _fixture.BuildSubject();
+
+        await vm.LoadCsv(Fixtures.File("sample.csv"));
+
+        var gasRow = vm.Rows.Single(r => r.Description == "Gas Station");
+        gasRow.SelectedAccount.Should().NotBeNull();
+        gasRow.SelectedAccount!.FullName.Should().Be("Expenses:Groceries");
+        gasRow.Confidence.Should().Be(1.0);
+        gasRow.IgnoredLabel.Should().Be("Rule: Gas Station Override");
+    }
 }

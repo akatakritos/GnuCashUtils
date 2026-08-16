@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using GnuCashUtils.Categorization;
 
 namespace GnuCashUtils.Core;
 
@@ -6,6 +7,7 @@ public class AppConfig
 {
     public string Database { get; set; } = "";
     public List<BankConfig> Banks { get; set; } = [];
+    public List<ClassificationRule> Rules { get; set; } = [];
 }
 
 public class BankConfig

@@ -162,6 +162,16 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
             for (var i = 0; i < rows.Count; i++)
             {
                 var rowVm = new CategorizationRowViewModel(rows[i].Date, rows[i].Description, rows[i].Amount, i);
+
+                var rule = ClassificationRuleMatcher.Match(_configService.CurrentConfig.Rules, rowVm.Description, rowVm.Amount);
+                if (rule is not null)
+                {
+                    var ruleAccount = Accounts.FirstOrDefault(a => a.FullName == rule.Category);
+                    rowVm.SetFromClassifier(ruleAccount, 1.0, $"Rule: {rule.Name}");
+                    updater.AddOrUpdate(rowVm);
+                    continue;
+                }
+
                 var prediction = classifier.Predict(rowVm.Description, rowVm.Amount);
                 var predictedAccount = prediction.Confidence >= 0.5
                     ? Accounts.FirstOrDefault(a => a.FullName == prediction.Label)
