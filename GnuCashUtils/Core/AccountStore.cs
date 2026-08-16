@@ -47,8 +47,16 @@ public class AccountStore: IAccountStore
         var accounts = await _mediator.Send(new FetchAccountsRequest());
         var tree = accounts.Where(a => a.Parent == null);
         
-        Accounts.AddOrUpdate(accounts);
-        AccountTree.AddOrUpdate(tree);
+        Accounts.Edit(updater =>
+        {
+            updater.Clear();
+            updater.AddOrUpdate(accounts);
+        });
+        AccountTree.Edit(updater =>
+        {
+            updater.Clear();
+            updater.AddOrUpdate(tree);
+        });
         _log.Debug("Added {Count} accounts", accounts.Count);
     }
 }
