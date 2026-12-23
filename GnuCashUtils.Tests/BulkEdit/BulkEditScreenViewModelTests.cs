@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.Reactive.Concurrency;
 using System.Reactive.Threading.Tasks;
 using AwesomeAssertions;
@@ -23,6 +24,8 @@ public class BulkEditScreenViewModelTests
         public TestScheduler TestScheduler = new();
 
         private List<TransactionViewModel> _transactions = SampleTransactions;
+
+        public int ExpectedTransactionCount => _transactions.Count;
 
         public static readonly Account SampleSourceAccount = new()
         {
@@ -73,13 +76,41 @@ public class BulkEditScreenViewModelTests
         }
     }
 
-    // Fires the throttle by advancing virtual time, then waits a tick for the Task.Run inside
-    // Observable.FromAsync to complete on the thread pool before the continuation resumes.
+    // Fires the throttle by advancing virtual time, then waits for the FetchTransactions result to land.
+    // The fetch runs via Task.Run on the thread pool, so a fixed delay is flaky when other tests running
+    // in parallel keep the pool busy; poll for the outcome instead.
     private async Task SetSourceAccountAndWait(BulkEditScreenViewModel vm, Account account)
     {
-        vm.SourceAccount = account;
-        _fixture.TestScheduler.AdvanceByMs(300);
-        await Task.Delay(10);
+        // The VM clears Transactions (a Reset) before adding results, so waiting for a Reset as well as
+        // the count keeps this correct even when the expected result is empty.
+        var loaded = false;
+        NotifyCollectionChangedEventHandler onChanged = (_, e) =>
+        {
+            if (e.Action == NotifyCollectionChangedAction.Reset) loaded = true;
+        };
+        vm.Transactions.CollectionChanged += onChanged;
+        try
+        {
+            vm.SourceAccount = account;
+            _fixture.TestScheduler.AdvanceByMs(300);
+            await WaitUntil(() => Volatile.Read(ref loaded) &&
+                                  vm.Transactions.Count == _fixture.ExpectedTransactionCount);
+        }
+        finally
+        {
+            vm.Transactions.CollectionChanged -= onChanged;
+        }
+    }
+
+    private static async Task WaitUntil(Func<bool> condition, int timeoutMs = 5000)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline)
+                throw new TimeoutException("Condition not met before timeout");
+            await Task.Delay(5);
+        }
     }
 
     [Fact]
