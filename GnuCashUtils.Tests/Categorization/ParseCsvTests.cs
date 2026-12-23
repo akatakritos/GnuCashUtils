@@ -87,6 +87,17 @@ public class ParseCsvTests
     }
 
     [Fact]
+    public async Task ItSkipsBlankAndEmptyRowsMidFile()
+    {
+        // blank-lines.csv has an empty line and a ",," row between transactions.
+        // (CsvHelper 33 threw MissingFieldException on the empty line; skipping them is the intent.)
+        var rows = await Parse("blank-lines.csv", SampleConfig);
+
+        rows.Select(r => r.Description).Should().Equal("Grocery Store", "Coffee, Snacks", "Paycheck");
+        rows[2].Amount.Should().Be(1500.00m);
+    }
+
+    [Fact]
     public async Task ItThrowsOnInvalidDate()
     {
         var badConfig = new BankConfig { Match = SampleConfig.Match, Skip = SampleConfig.Skip, Headers = "{date:MM/dd/yyyy},{description},{amount}" };

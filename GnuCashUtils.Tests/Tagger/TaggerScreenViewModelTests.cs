@@ -22,6 +22,7 @@ public class TaggerScreenViewModelTests
 
         // Mutable so tests can change the return value via the captured closure.
         public List<TaggedTransaction> Transactions = MakeSampleTransactions();
+        public HashSet<Tag> Tags = [];
 
         public static readonly Account SampleAccount = new() { Guid = "acc-1", Name = "Checking", FullName = "Assets:Checking" };
 
@@ -46,7 +47,7 @@ public class TaggerScreenViewModelTests
                 .Returns(Task.CompletedTask);
 
             MockMediator.Send(Arg.Any<FetchTags>())
-                .Returns(Task.FromResult(new HashSet<Tag>()));
+                .Returns(_ => Task.FromResult(Tags));
 
             return new TaggerScreenViewModel(MockMediator, TestScheduler);
         }
@@ -433,5 +434,58 @@ public class TaggerScreenViewModelTests
 
         await vm.CycleOperationCommand.Execute(op).ToTask();
         op.Operation.Should().Be(OperationType.None);
+    }
+
+    [Fact]
+    public async Task ActivatingLoadsTagsSortedByName()
+    {
+        _fixture.Tags = [Fixture.AnotherTag, Fixture.SampleTag];
+        var vm = _fixture.BuildSubject();
+        vm.Tags.Should().BeEmpty();
+
+        using var activation = vm.Activator.Activate();
+
+        // FetchTags runs via Task.Run, so the result arrives asynchronously
+        await Eventually(() => vm.Tags.Count == 2);
+        vm.Tags.Should().Equal(Fixture.SampleTag, Fixture.AnotherTag);
+    }
+
+    [Fact]
+    public async Task ReactivatingReplacesTagsWithFreshFetch()
+    {
+        _fixture.Tags = [Fixture.SampleTag];
+        var vm = _fixture.BuildSubject();
+        using (vm.Activator.Activate())
+            await Eventually(() => vm.Tags.Count == 1);
+
+        _fixture.Tags = [Fixture.SampleTag, Fixture.AnotherTag];
+        using var activation = vm.Activator.Activate();
+
+        await Eventually(() => vm.Tags.Count == 2);
+        await _fixture.MockMediator.Received(2).Send(Arg.Any<FetchTags>());
+    }
+
+    private static async Task Eventually(Func<bool> condition, int timeoutMs = 2000)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("Condition not met before timeout");
+            await Task.Delay(10);
+        }
+    }
+
+    [Fact]
+    public async Task DeactivatingBeforeTagsArriveIgnoresTheLateResult()
+    {
+        var pending = new TaskCompletionSource<HashSet<Tag>>();
+        var vm = _fixture.BuildSubject();
+        _fixture.MockMediator.Send(Arg.Any<FetchTags>()).Returns(_ => pending.Task);
+
+        vm.Activator.Activate().Dispose();
+        pending.SetResult([Fixture.SampleTag]);
+        await Task.Delay(100);
+
+        vm.Tags.Should().BeEmpty();
     }
 }
