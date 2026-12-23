@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using GnuCashUtils.BulkEdit;
 using GnuCashUtils.Categorization;
 using GnuCashUtils.Core;
+using GnuCashUtils.Prices;
 using GnuCashUtils.Reporting;
 using GnuCashUtils.Tagger;
 using ReactiveUI;
@@ -24,6 +25,7 @@ public partial class MainWindowViewModel : ViewModelBase
         new("categorization", "Categorization", FontAwesomeIcons.FolderTree, typeof(CategorizationScreenViewModel)),
         new("tagger", "Tagger", FontAwesomeIcons.Tags, typeof(TaggerScreenViewModel)),
         new("reporting", "Reports", FontAwesomeIcons.ChartBar, typeof(ReportingScreenViewModel)),
+        new("prices", "Prices", FontAwesomeIcons.ChartLine, typeof(PricesScreenViewModel)),
     ];
 
     [Reactive] public partial NavItem? SelectedNavItem { get; set; }

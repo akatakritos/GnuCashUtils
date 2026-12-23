@@ -3,12 +3,12 @@ using System;
 using Avalonia.ReactiveUI;
 using GnuCashUtils.BulkEdit;
 using GnuCashUtils.Categorization;
+using GnuCashUtils.Cli;
 using GnuCashUtils.Core;
-using GnuCashUtils.Core.Behaviors;
+using GnuCashUtils.Prices;
 using GnuCashUtils.Reporting;
 using GnuCashUtils.Reporting.TransactionReport;
 using GnuCashUtils.Tagger;
-using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using ReactiveUI;
 using Serilog;
@@ -25,14 +25,13 @@ sealed class Program
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
     [STAThread]
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
-        if (args.Length > 0 && args[0] == "accounts")
-        {
-            RunAccounts();
-            return;
-        }
-        
+        // Any arguments means headless CLI mode (e.g. `GnuCashUtils prices update` from cron).
+        // Older macOS passes -psn_* when launching from Finder; that should still open the GUI.
+        if (args.Length > 0 && !args[0].StartsWith("-psn"))
+            return new CliApp().Run(args).GetAwaiter().GetResult();
+
         Log.Logger = new LoggerConfiguration()
             .Enrich.FromLogContext()
             .MinimumLevel.Debug()
@@ -46,7 +45,7 @@ sealed class Program
 
         var app = BuildAvaloniaApp();
         RegisterUiServices();
-        app.StartWithClassicDesktopLifetime(args);
+        return app.StartWithClassicDesktopLifetime(args);
     }
 
     // Avalonia configuration, don't remove; also used by visual designer.
@@ -57,22 +56,10 @@ sealed class Program
             .LogToTrace()
             .UseReactiveUI();
 
-    private static void RegisterCoreServices(IServiceCollection services)
-    {
-        Dapper.DefaultTypeMap.MatchNamesWithUnderscores = true;
-        services.AddMediatR(cfg =>
-        {
-            cfg.RegisterServicesFromAssemblyContaining<Program>();
-            cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
-        });
-        services.AddSingleton<IDbConnectionFactory, SqliteConnectionFactory>();
-        services.AddSingleton<IConfigService, ConfigService>();
-    }
-
     private static void RegisterUiServices()
     {
         var services = new ServiceCollection();
-        RegisterCoreServices(services);
+        services.AddCoreServices();
         services.AddTransient<IViewFor<BulkEditScreenViewModel>, BulkEditScreen>();
         services.AddTransient<BulkEditScreenViewModel>();
 
@@ -84,6 +71,9 @@ sealed class Program
 
         services.AddTransient<ReportingScreenViewModel>();
         services.AddTransient<IViewFor<ReportingScreenViewModel>, ReportingScreen>();
+        services.AddTransient<IViewFor<PricesScreenViewModel>, PricesScreen>();
+        services.AddTransient<PricesScreenViewModel>();
+
         services.AddTransient<IReport, TransactionReportViewModel>();
         services.AddTransient<IViewFor<TransactionReportViewModel>, TransactionReport>();
         
@@ -92,25 +82,4 @@ sealed class Program
         services.UseMicrosoftDependencyResolver();
         Locator.CurrentMutable.UseSerilogFullLogger();
     }
-
-    private static void RunAccounts()
-    {
-        var services = new ServiceCollection();
-        RegisterCoreServices(services);
-        var provider = services.BuildServiceProvider();
-
-        var configService = provider.GetRequiredService<IConfigService>();
-        var config = configService.CurrentConfig;
-
-        var dbFactory = provider.GetRequiredService<IDbConnectionFactory>();
-        if (!string.IsNullOrWhiteSpace(config.Database))
-            dbFactory.SetDatabase(config.Database);
-
-        var mediator = provider.GetRequiredService<IMediator>();
-        var accounts = mediator.Send(new FetchAccountsRequest()).GetAwaiter().GetResult();
-
-        foreach (var account in accounts)
-            Console.WriteLine(account.FullName);
-    }
-
 }

@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:GnuCashUtils.Prices"
+             xmlns:local="clr-namespace:GnuCashUtils"
+             xmlns:controls="clr-namespace:GnuCashUtils.Core.Controls"
+             mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="500"
+             x:Class="GnuCashUtils.Prices.PricesScreen"
+             x:DataType="vm:PricesScreenViewModel"
+             Padding="8">
+
+    <DockPanel>
+        <!-- Toolbar -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0 0 0 8">
+            <controls:IconButton x:Name="ReloadButton"
+                                 LeadingIcon="{x:Static local:FontAwesomeIcons.ArrowsRotate}"
+                                 Text="Reload"
+                                 Command="{Binding LoadCommand}" />
+            <controls:IconButton x:Name="FetchButton"
+                                 LeadingIcon="{x:Static local:FontAwesomeIcons.CloudArrowDown}"
+                                 Text="Fetch Quotes"
+                                 Command="{Binding FetchCommand}" />
+            <controls:IconButton x:Name="SaveButton"
+                                 Classes="accent"
+                                 LeadingIcon="{x:Static local:FontAwesomeIcons.FloppyDisk}"
+                                 Text="{Binding PendingCount, StringFormat='Save {0} Prices'}"
+                                 Command="{Binding SaveCommand}" />
+            <CheckBox x:Name="ShowAllCheckBox"
+                      Content="Show commodities with no shares"
+                      IsChecked="{Binding ShowAllCommodities}"
+                      Margin="8 0 0 0" />
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}"
+                         Width="80" MinWidth="80" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Status line -->
+        <TextBlock DockPanel.Dock="Bottom"
+                   x:Name="StatusText"
+                   Margin="0 8 0 0"
+                   Text="{Binding StatusMessage}"
+                   Foreground="{Binding IsError, Converter={x:Static vm:PricesConverters.IsErrorToBrush}}"
+                   TextWrapping="Wrap" />
+
+        <DataGrid x:Name="PricesGrid"
+                  ItemsSource="{Binding Rows}"
+                  IsReadOnly="True"
+                  CanUserSortColumns="True"
+                  GridLinesVisibility="Horizontal">
+            <DataGrid.Styles>
+                <!-- Right-align via TextAlignment in a stretched cell. HorizontalContentAlignment=Right
+                     sizes the TextBlock to its content, and recycled cells then clip longer values -->
+                <Style Selector="DataGridCell.Number TextBlock">
+                    <Setter Property="TextAlignment" Value="Right" />
+                </Style>
+            </DataGrid.Styles>
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Width="44" CanUserSort="False" CanUserResize="False">
+                    <!-- No header: at this width the header padding hides any content. Each checkbox
+                         carries its own tooltip and AutomationProperties.Name instead. -->
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="vm:PriceRow">
+                            <CheckBox IsChecked="{Binding Include}"
+                                      ToolTip.Tip="Save this price"
+                                      AutomationProperties.Name="{Binding Symbol, StringFormat='Save price for {0}'}"
+                                      MinWidth="0"
+                                      IsEnabled="{Binding NewPrice, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                      HorizontalAlignment="Center" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Symbol" Binding="{Binding Symbol}" FontWeight="SemiBold" />
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="140" />
+                <DataGridTextColumn Header="Shares" Binding="{Binding Shares, StringFormat={}{0:N3}}"
+                                    CellStyleClasses="Number" />
+                <DataGridTextColumn Header="Last Price" Binding="{Binding LastPrice, StringFormat={}{0:C2}}"
+                                    CellStyleClasses="Number" />
+                <DataGridTextColumn Header="Last Date" Binding="{Binding LastPriceDate, StringFormat='{}{0:MMM d, yyyy}'}" />
+                <DataGridTemplateColumn Header="New Price" SortMemberPath="NewPrice">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="vm:PriceRow">
+                            <Panel Margin="12 0" VerticalAlignment="Center" Background="Transparent"
+                                   ToolTip.Tip="{Binding NewPriceDate, StringFormat='Close on {0}', TargetNullValue={x:Null}}">
+                                <TextBlock Text="{Binding NewPrice, StringFormat={}{0:C2}}"
+                                           FontWeight="SemiBold" TextAlignment="Right" />
+                                <TextBlock Text="{Binding FetchError}"
+                                           IsVisible="{Binding FetchError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                           Foreground="#B3261E" TextAlignment="Right" />
+                            </Panel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Change" SortMemberPath="Change">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="vm:PriceRow">
+                            <TextBlock Text="{Binding Change, StringFormat={}{0:+0.00%;-0.00%;0.00%}}"
+                                       Foreground="{Binding Change, Converter={x:Static vm:PricesConverters.ChangeToBrush}}"
+                                       TextAlignment="Right" VerticalAlignment="Center" Margin="12 0" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Value" Binding="{Binding MarketValue, StringFormat={}{0:C2}}"
+                                    CellStyleClasses="Number" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

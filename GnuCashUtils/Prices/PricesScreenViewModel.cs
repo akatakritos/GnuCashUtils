@@ -1,0 +1,282 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Reactive;
+using System.Reactive.Disposables;
+using System.Reactive.Linq;
+using System.Reactive.Subjects;
+using System.Threading.Tasks;
+using DynamicData;
+using DynamicData.Aggregation;
+using DynamicData.Binding;
+using GnuCashUtils.Core;
+using MediatR;
+using ReactiveUI;
+using ReactiveUI.SourceGenerators;
+using Unit = System.Reactive.Unit;
+
+namespace GnuCashUtils.Prices;
+
+/// <summary>
+/// Result of <see cref="PricesScreenViewModel.SaveCommand"/>: what was written, plus the reloaded commodities.
+/// </summary>
+public record SaveOutcome(SavePricesResult Result, List<CommodityPriceInfo> Commodities);
+
+public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewModel
+{
+    private readonly SourceCache<PriceRow, string> _rowsCache = new(x => x.CommodityGuid);
+    private readonly ReadOnlyObservableCollection<PriceRow> _rows;
+
+    /// <summary>
+    /// True while any command is running. Every command's canExecute is gated on this so Load,
+    /// Fetch and Save never overlap (e.g. a reload wiping quotes that were just fetched).
+    /// </summary>
+    private readonly BehaviorSubject<bool> _busy = new(false);
+
+    /// <summary>
+    /// Commodities currently shown in the grid, sorted by symbol.
+    /// </summary>
+    public ReadOnlyObservableCollection<PriceRow> Rows => _rows;
+
+    /// <summary>
+    /// When false, commodities with no shares held (sold funds, old share classes) are hidden.
+    /// </summary>
+    [Reactive] public partial bool ShowAllCommodities { get; set; }
+
+    [Reactive] public partial string StatusMessage { get; set; }
+    [Reactive] public partial bool IsError { get; set; }
+
+    /// <summary>
+    /// Number of visible rows with a fetched price that's checked for saving.
+    /// </summary>
+    [ObservableAsProperty] public partial int PendingCount { get; }
+
+    [ObservableAsProperty] public partial bool IsBusy { get; }
+
+    public ReactiveCommand<Unit, List<CommodityPriceInfo>> LoadCommand { get; }
+    public ReactiveCommand<Unit, IReadOnlyList<StockQuote>> FetchCommand { get; }
+
+    /// <summary>
+    /// Saves pending prices then reloads, as one operation so the screen stays busy until the
+    /// grid reflects what was saved.
+    /// </summary>
+    public ReactiveCommand<Unit, SaveOutcome> SaveCommand { get; }
+
+    public ViewModelActivator Activator { get; } = new();
+
+    public PricesScreenViewModel(IMediator mediator, IDbConnectionFactory dbConnectionFactory)
+    {
+        _statusMessage = "";
+
+        // Handlers do synchronous Dapper work, so run them off the UI thread
+        Task<List<CommodityPriceInfo>> FetchCommodities(System.Threading.CancellationToken ct) =>
+            Task.Run(() => mediator.Send(new FetchCommodities(), ct), ct);
+
+        var visibleFilter = this.WhenAnyValue(x => x.ShowAllCommodities)
+            .Select(showAll => (Func<PriceRow, bool>)(row => showAll || row.Shares != 0));
+
+        // No ObserveOn in these pipelines: the cache is only edited from command results, which
+        // ReactiveCommand already delivers on RxApp.MainThreadScheduler. Binding synchronously keeps
+        // Rows in step with the cache.
+        var visibleRows = _rowsCache.Connect()
+            .AutoRefresh(x => x.IsPending)
+            .Filter(visibleFilter)
+            .Publish();
+
+        visibleRows
+            .SortAndBind(out _rows, SortExpressionComparer<PriceRow>.Ascending(x => x.Symbol))
+            .Subscribe();
+
+        visibleRows
+            .Filter(x => x.IsPending)
+            .Count()
+            .ToProperty(this, x => x.PendingCount, out _pendingCountHelper);
+
+        var hasRows = visibleRows.Count().StartWith(0).Select(c => c > 0);
+        var idle = _busy.Select(b => !b);
+
+        LoadCommand = ReactiveCommand.CreateFromTask(FetchCommodities, idle);
+
+        FetchCommand = ReactiveCommand.CreateFromTask(ct =>
+            {
+                var symbols = Rows.Select(r => r.Symbol).ToList();
+                return Task.Run(() => mediator.Send(new FetchQuotes(symbols), ct), ct);
+            },
+            hasRows.CombineLatest(idle, (rows, isIdle) => rows && isIdle));
+
+        SaveCommand = ReactiveCommand.CreateFromTask(async ct =>
+            {
+                // Runs on the UI thread up to the first await, so reading Rows here is safe
+                var prices = Rows.Where(r => r.IsPending)
+                    .Select(r => new NewPrice(r.CommodityGuid, r.CurrencyGuid, r.NewPriceDate!.Value, r.NewPrice!.Value))
+                    .ToList();
+                var saved = await Task.Run(() => mediator.Send(new SavePrices(prices), ct), ct);
+                return new SaveOutcome(saved, await FetchCommodities(ct));
+            },
+            this.WhenAnyValue(x => x.PendingCount).CombineLatest(idle, (count, isIdle) => count > 0 && isIdle));
+
+        visibleRows.Connect();
+
+        Observable.CombineLatest(LoadCommand.IsExecuting, FetchCommand.IsExecuting, SaveCommand.IsExecuting,
+                (load, fetch, save) => load || fetch || save)
+            .DistinctUntilChanged()
+            .Subscribe(_busy);
+        _busy.ToProperty(this, x => x.IsBusy, out _isBusyHelper);
+
+        LoadCommand.Subscribe(commodities =>
+        {
+            ReplaceRows(commodities);
+            SetStatus($"Loaded {commodities.Count} commodities", isError: false);
+        });
+        FetchCommand.Subscribe(OnQuotesFetched);
+        SaveCommand.Subscribe(OnSaved);
+
+        LoadCommand.ThrownExceptions
+            .Merge(FetchCommand.ThrownExceptions)
+            .Merge(SaveCommand.ThrownExceptions)
+            .Subscribe(ex => SetStatus(ex.Message, isError: true));
+
+        // A different book was opened: rows hold GUIDs from the old file, so drop them immediately
+        // (saving them would write prices for commodities that don't exist) and reload once idle.
+        dbConnectionFactory.DatabaseChanged
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Do(_ =>
+            {
+                _rowsCache.Clear();
+                SetStatus("", isError: false);
+            })
+            .Select(_ => _busy.Where(busy => !busy).Take(1))
+            .Switch()
+            // Hop to the next dispatcher tick so the reload doesn't start inside _busy's own OnNext
+            .ObserveOn(RxApp.MainThreadScheduler)
+            // Execute() bypasses canExecute, which may not have caught up with _busy yet. Errors
+            // already go to ThrownExceptions; Catch just keeps this subscription alive.
+            .SelectMany(_ => LoadCommand.Execute().Catch(Observable.Empty<List<CommodityPriceInfo>>()))
+            .Subscribe();
+
+        this.WhenActivated((CompositeDisposable _) =>
+        {
+            // The screen is cached by MainWindow, so only load the first time it's shown;
+            // otherwise switching tabs would throw away fetched-but-unsaved prices.
+            // Deliberately not DisposeWith: disposing an Execute() subscription cancels the command,
+            // so leaving the screen mid-load would leave it empty.
+            if (_rowsCache.Count == 0)
+                Observable.Return(Unit.Default).InvokeCommand(LoadCommand);
+        });
+    }
+
+    private void ReplaceRows(List<CommodityPriceInfo> commodities)
+    {
+        _rowsCache.Edit(updater =>
+        {
+            updater.Clear();
+            updater.AddOrUpdate(commodities.Select(PriceRow.FromInfo));
+        });
+    }
+
+    private void OnQuotesFetched(IReadOnlyList<StockQuote> quotes)
+    {
+        var bySymbol = QuoteMatcher.BySymbol(quotes);
+
+        // Snapshot: changing row properties refreshes the bound collection we'd be iterating
+        var rows = Rows.ToList();
+        var missing = new List<string>();
+        foreach (var row in rows)
+        {
+            if (bySymbol.TryGetValue(row.Symbol, out var quote))
+            {
+                row.NewPrice = quote.Price;
+                row.NewPriceDate = quote.Date;
+                row.FetchError = null;
+                row.Include = true;
+            }
+            else
+            {
+                row.NewPrice = null;
+                row.NewPriceDate = null;
+                row.FetchError = "No quote";
+                row.Include = false;
+                missing.Add(row.Symbol);
+            }
+        }
+
+        var found = rows.Count - missing.Count;
+        var dates = rows.Where(r => r.NewPriceDate != null).Select(r => r.NewPriceDate!.Value).Distinct().ToList();
+        var message = $"Fetched {found} quotes";
+        if (dates.Count == 1)
+            message += $" for {dates[0]}";
+        if (missing.Count > 0)
+            message += $", no quote for {string.Join(", ", missing)}";
+        SetStatus(message, isError: false);
+    }
+
+    private void OnSaved(SaveOutcome outcome)
+    {
+        ReplaceRows(outcome.Commodities);
+        var message = $"Saved {outcome.Result.Inserted} prices";
+        if (outcome.Result.Skipped > 0)
+            message += $", skipped {outcome.Result.Skipped} that already had a price for that day";
+        SetStatus(message, isError: false);
+    }
+
+    private void SetStatus(string message, bool isError)
+    {
+        StatusMessage = message;
+        IsError = isError;
+    }
+}
+
+public partial class PriceRow : ViewModelBase
+{
+    public required string CommodityGuid { get; init; }
+    public required string CurrencyGuid { get; init; }
+    public required string Symbol { get; init; }
+    public required string Name { get; init; }
+    public decimal Shares { get; init; }
+    public decimal? LastPrice { get; init; }
+    public DateOnly? LastPriceDate { get; init; }
+
+    [Reactive] public partial decimal? NewPrice { get; set; }
+    [Reactive] public partial DateOnly? NewPriceDate { get; set; }
+    [Reactive] public partial bool Include { get; set; }
+    [Reactive] public partial string? FetchError { get; set; }
+
+    /// <summary>
+    /// True when this row has a fetched price that should be written to GnuCash.
+    /// </summary>
+    public bool IsPending => Include && NewPrice is > 0 && NewPriceDate != null;
+
+    /// <summary>
+    /// Fractional change from the last stored price to the fetched price (0.01 = 1%).
+    /// </summary>
+    public decimal? Change => NewPrice is { } p && LastPrice is > 0 ? (p - LastPrice.Value) / LastPrice.Value : null;
+
+    /// <summary>
+    /// Market value of the holding at the newest known price.
+    /// </summary>
+    public decimal? MarketValue => (NewPrice ?? LastPrice) is { } p ? p * Shares : null;
+
+    public PriceRow()
+    {
+        this.WhenAnyValue(x => x.NewPrice, x => x.NewPriceDate, x => x.Include)
+            .Skip(1)
+            .Subscribe(_ =>
+            {
+                this.RaisePropertyChanged(nameof(IsPending));
+                this.RaisePropertyChanged(nameof(Change));
+                this.RaisePropertyChanged(nameof(MarketValue));
+            });
+    }
+
+    public static PriceRow FromInfo(CommodityPriceInfo info) => new()
+    {
+        CommodityGuid = info.CommodityGuid,
+        CurrencyGuid = info.CurrencyGuid,
+        Symbol = info.Symbol,
+        Name = info.Name,
+        Shares = info.Shares,
+        LastPrice = info.LastPrice,
+        LastPriceDate = info.LastPriceDate,
+    };
+}

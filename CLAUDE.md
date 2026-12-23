@@ -25,6 +25,16 @@ This project uses a CLI ticket system for task management. Run `tk help` when yo
 3. Register in `Program.cs`: `services.AddTransient<IViewFor<FeatureNameWindowViewModel>, FeatureNameWindow>()`
 4. Open it from another ViewModel using `IViewLocator` (see `MainWindowViewModel.cs` for the pattern)
 
+## CLI (headless) commands
+
+Running the executable with any arguments enters CLI mode instead of the GUI (`Program.Main` → `Cli/CliApp.cs`), using System.CommandLine.
+
+- Core services (MediatR, DB, config, `IStockFetcher`) are registered in `Core/CoreServices.cs` and shared by the GUI and CLI — never register Avalonia/UI types there
+- Each feature builds its own `Command` next to its code (e.g. `Prices/PricesCommand.cs`) and is added in `CliApp.Run`
+- In a command action: wrap the body in `cli.Guard(...)`, get services from `cli.BuildServices(parseResult)` (handles `--database` / config.yml), do the work through MediatR, write results to `cli.Out` and problems to `cli.Err`
+- Return `ExitCodes` values; throw `CliException` for user-facing errors. Logs go to stderr at Error level unless `--verbose`
+- Test end-to-end with `new CliApp(stringWriterOut, stringWriterErr, services => /* replace fakes */)` and `TestGnuCashDb` — see `Cli/CliAppTests.cs`
+
 ## File Picker
 
 Use `StorageProvider.OpenFilePickerAsync` in code-behind (not ViewModel) — see `MainWindow.axaml.cs`.
@@ -39,6 +49,25 @@ When CSV/data columns are not known at compile time, create `DataGridTextColumn`
 - Framework: xunit + AwesomeAssertions
 - File fixtures: place CSV/data files in `GnuCashUtils.Tests/Fixtures/`, mark them `CopyToOutputDirectory="PreserveNewest"` in the csproj, and use `Fixtures.File("name.csv")` to resolve the runtime path
 - `Fixtures` class is globally imported via `<Using Include="GnuCashUtils.Tests"/>` in the test csproj — no per-file using needed
+
+### Handler tests against SQLite
+
+`TestGnuCashDb` (in `GnuCashUtils.Tests/`) creates a temp SQLite file with the real GnuCash table schemas and fluent `With*` seed methods. Use it to test MediatR handlers' SQL for real — see `Prices/SavePricesHandlerTests.cs`.
+
+## UI Tests (Avalonia Headless)
+
+- Project: `GnuCashUtils.UiTests/`, separate from the unit tests. Run with `dotnet test GnuCashUtils.UiTests`
+- Uses `[AvaloniaFact]` (not `[Fact]`) so the test runs on the Avalonia UI thread. `TestAppBuilder` boots the real `App` (Fluent theme, DataGrid styles, fonts) with Skia rendering
+- Construct the screen with a real ViewModel and a mocked `IMediator`, then `UiTestHelpers.ShowInWindow(screen)`. Default window size approximates the content area of MainWindow (920x450)
+- Commands run on the thread pool and results are marshalled to the dispatcher, so use `UiTestHelpers.PumpUntil(() => condition)` instead of asserting immediately
+- `window.SaveScreenshot("name")` writes PNGs to `GnuCashUtils.UiTests/screenshots/` (gitignored). Look at them after UI changes — layout problems (clipped columns, invisible text) pass assertions but show up in screenshots
+- Unit tests use `ImmediateScheduler` for `RxApp.MainThreadScheduler`, which hides ordering bugs that only appear with the real dispatcher. Headless tests catch these
+- Find controls by `x:Name` with `screen.Find<T>("Name")`
+- DataGrid keeps recycled row containers in the visual tree (hidden) after items shrink — use `grid.VisibleRows()`, which filters by `IsVisible`
+
+## DataGrid gotchas
+
+- Right-align numeric cells with a `DataGridCell.Number TextBlock { TextAlignment: Right }` style, not `HorizontalContentAlignment="Right"` — the latter sizes the TextBlock to its content and recycled cells then clip longer values (e.g. "$140.0")
 
 ## Dapper
 
