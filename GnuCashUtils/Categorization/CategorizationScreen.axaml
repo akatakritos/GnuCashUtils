@@ -26,6 +26,8 @@
             <TextBlock IsVisible="{Binding !IsBuildingClassifier}" Text="{Binding StatusMessage}" VerticalAlignment="Center" />
         </StackPanel>
 
+        <!-- Text columns get Fluent's 12px cell margin on both sides. Avalonia 12 clips text that doesn't fit
+             (11 let it overflow), so size the icon and date columns for content + 24 + cell padding. -->
         <DataGrid x:Name="CsvDataGrid"
                   ItemsSource="{Binding Rows}"
                   CanUserReorderColumns="True"
@@ -47,12 +49,12 @@
                 <DataGridTextColumn Header=""
                                     Binding="{Binding StatusIcon}"
                                     IsReadOnly="True"
-                                    Width="36" />
+                                    Width="48" />
 
                 <DataGridTextColumn Header="Date"
                                     Binding="{Binding Date, StringFormat='{}{0:yyyy-MM-dd}'}"
                                     IsReadOnly="True"
-                                    Width="90" />
+                                    Width="100" />
 
                 <DataGridTextColumn Header="Description"
                                     Binding="{Binding Description}"
