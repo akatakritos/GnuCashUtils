@@ -11,8 +11,8 @@ This project uses a CLI ticket system for task management. Run `tk help` when yo
 
 ## Tech Stack
 
-- .NET 9 / Avalonia 11 desktop app
-- ReactiveUI + ReactiveUI.SourceGenerators (`[Reactive]` attribute for reactive properties)
+- .NET 10 / Avalonia 12 desktop app
+- ReactiveUI 28, **System.Reactive flavour** (`ReactiveUI.Reactive` / `ReactiveUI.Avalonia.Reactive`), with ReactiveUI.SourceGenerators (`[Reactive]` attribute for reactive properties) brought in transitively
   - **IMPORTANT:** Classes using `[Reactive]` must be declared `partial` — the source generator silently produces no output without it, and `WhenAnyValue` will not receive property change notifications
 - MediatR for commands/queries (handlers live in the same file as the ViewModel)
 - Dapper for SQL queries against the SQLite GnuCash database
@@ -61,7 +61,7 @@ When CSV/data columns are not known at compile time, create `DataGridTextColumn`
 - Construct the screen with a real ViewModel and a mocked `IMediator`, then `UiTestHelpers.ShowInWindow(screen)`. Default window size approximates the content area of MainWindow (920x450)
 - Commands run on the thread pool and results are marshalled to the dispatcher, so use `UiTestHelpers.PumpUntil(() => condition)` instead of asserting immediately
 - `window.SaveScreenshot("name")` writes PNGs to `GnuCashUtils.UiTests/screenshots/` (gitignored). Look at them after UI changes — layout problems (clipped columns, invisible text) pass assertions but show up in screenshots
-- Unit tests use `ImmediateScheduler` for `RxApp.MainThreadScheduler`, which hides ordering bugs that only appear with the real dispatcher. Headless tests catch these
+- Unit tests use `ImmediateScheduler` for `RxSchedulers.MainThreadScheduler`, which hides ordering bugs that only appear with the real dispatcher. Headless tests catch these
 - Find controls by `x:Name` with `screen.Find<T>("Name")`
 - DataGrid keeps recycled row containers in the visual tree (hidden) after items shrink — use `grid.VisibleRows()`, which filters by `IsVisible`
 
@@ -81,7 +81,7 @@ Put the request/command and its handler in the same file
 
 ## DynamicData
 
-DynamicData is a transitive dependency (via ReactiveUI). It comes with two `Count()` operators:
+DynamicData is referenced directly (ReactiveUI 28 no longer brings it). It comes with two `Count()` operators:
 - `System.Reactive.Linq` / standard Rx.NET `Count()` — counts total emissions, not useful for change sets
 - `DynamicData.Aggregation.Count()` — counts items currently passing through a change set pipeline
 
@@ -130,3 +130,12 @@ Key points:
 - Always register no-op handlers for `Interaction<,>` in `BuildSubject()` to prevent `UnhandledInteractionException` in tests that don't need them; tests that DO care register their own handler after `BuildSubject()` (last-registered wins)
 - Expose config objects (e.g. `SampleConfig`) as `public static` so tests can reference them in assertions
 - See `CategorizationWindowViewModelTests.cs` for a complete example
+
+## ReactiveUI 28 gotchas
+
+- `ReactiveObject`, `ReactiveCommand`, `RxSchedulers` live in `ReactiveUI.Reactive`; `IViewFor`, `Interaction`, `ObservableAsPropertyHelper`, `WhenAnyValue`, `ToProperty` in `ReactiveUI.Binding.Reactive`; `ReactiveWindow`/`ReactiveUserControl` in `ReactiveUI.Avalonia.Reactive`. All three are global usings in the csproj
+- `RxApp` is gone: use `RxSchedulers.MainThreadScheduler` / `RxSchedulers.TaskpoolScheduler`
+- `[ObservableAsProperty]` generates a `_{name}Helper` field. Assign it from `ToProperty`: `_fooHelper = obs.ToProperty(this, x => x.Foo, initialValue: ...)`. The `out _fooHelper` form compiles but fails analyzer RXUIBIND021 (it would throw at run time)
+- `WhenActivated` blocks take `ContainerDisposable` (`using ReactiveUI.Primitives.Reactive.Disposables;`), not `CompositeDisposable`. Register with `d.Add(subscription)`. Don't import `ReactiveUI.Primitives.Reactive` itself: its LINQ operators clash with System.Reactive's
+- `.Switch()` on an `IObservable<IObservable<T>>` can be ambiguous with ReactiveUI.Binding's `ObservedProperty.Switch`. Call `Observable.Switch(source)` instead
+- Keep `ReactiveUI.Binding.Avalonia.Reactive` at the same version as the `ReactiveUI.Binding.Reactive` that `ReactiveUI.Reactive` brings. A mismatch throws `MethodAccessException` at startup

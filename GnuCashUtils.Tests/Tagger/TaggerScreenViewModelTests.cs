@@ -37,7 +37,7 @@ public class TaggerScreenViewModelTests
 
         public TaggerScreenViewModel BuildSubject()
         {
-            RxApp.MainThreadScheduler = ImmediateScheduler.Instance;
+            RxSchedulers.MainThreadScheduler = ImmediateScheduler.Instance;
 
             MockMediator.Send(Arg.Any<SearchTransactions>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult(Transactions));

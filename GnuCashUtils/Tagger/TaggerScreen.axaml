@@ -49,7 +49,7 @@
                     MinimumPrefixLength="0"
                     Margin="0 0 0 8"
                     IsTextCompletionEnabled="False"
-                    Watermark="Tag name or name=value…">
+                    PlaceholderText="Tag name or name=value…">
                     <AutoCompleteBox.ItemTemplate>
                         <DataTemplate x:DataType="core:Tag">
                             <controls:TagChip ChipTag="{Binding}" HorizontalAlignment="Left"/>

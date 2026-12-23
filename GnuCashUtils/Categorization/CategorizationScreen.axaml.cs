@@ -11,7 +11,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
-using Avalonia.ReactiveUI;
 using Avalonia.VisualTree;
 using GnuCashUtils.Core;
 using ReactiveUI;

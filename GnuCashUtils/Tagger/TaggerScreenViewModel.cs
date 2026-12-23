@@ -11,6 +11,7 @@ using DynamicData;
 using DynamicData.Binding;
 using GnuCashUtils.Core;
 using MediatR;
+using ReactiveUI.Primitives.Reactive.Disposables;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using Serilog;
@@ -29,7 +30,7 @@ public partial class TaggerScreenViewModel : ViewModelBase, IActivatableViewMode
     private SourceCache<Core.Tag, Core.Tag> _tagsCache = new(x => x);
     [ObservableAsProperty] public partial IReadOnlyCollection<Core.Tag> Tags { get; }
 
-    [Reactive] public partial string SearchText { get; set; }
+    [Reactive] public partial string SearchText { get; set; } = "";
     [Reactive] public partial DateOnly? StartDate { get; set; }
     [Reactive] public partial DateOnly? EndDate { get; set; }
 
@@ -72,8 +73,6 @@ public partial class TaggerScreenViewModel : ViewModelBase, IActivatableViewMode
 
     public TaggerScreenViewModel(IMediator mediator, IScheduler? scheduler = null)
     {
-        _tags = [];
-        _searchText = "";
         _mediator = mediator;
 
         _transactionsCache
@@ -81,26 +80,27 @@ public partial class TaggerScreenViewModel : ViewModelBase, IActivatableViewMode
             .Bind(out _transactions)
             .Subscribe();
 
-        _tagsCache
+        _tagsHelper = _tagsCache
             .Connect()
             .ToSortedCollection(x => x.ToString(), SortDirection.Ascending)
-            .ToProperty(this, x => x.Tags, out _tagsHelper);
+            .ToProperty(this, x => x.Tags, initialValue: []);
 
-        this.WhenAnyValue(x => x.SearchText, x => x.StartDate, x => x.EndDate)
-            .Throttle(TimeSpan.FromMilliseconds(250), scheduler ?? RxApp.TaskpoolScheduler)
-            .Select(tuple => new SearchTransactions(tuple.Item1, tuple.Item2, tuple.Item3))
+        var searches = this.WhenAnyValue(x => x.SearchText, x => x.StartDate, x => x.EndDate,
+                (searchText, startDate, endDate) => new SearchTransactions(searchText, startDate, endDate))
+            .Throttle(TimeSpan.FromMilliseconds(250), scheduler ?? RxSchedulers.TaskpoolScheduler)
             .DistinctUntilChanged()
-            .Select(req => Observable.FromAsync(ct => _mediator.Send(req, ct)))
-            .Switch()
-            .ObserveOn(RxApp.MainThreadScheduler)
+            .Select(req => Observable.FromAsync(ct => _mediator.Send(req, ct)));
+        // Observable.Switch called explicitly: .Switch() is ambiguous with ReactiveUI.Binding's ObservedProperty.Switch
+        Observable.Switch(searches)
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
             .Subscribe(OnTransactionsLoaded);
 
         SelectedTransactions.CollectionChanged += (_, _) => RebuildPendingOperations();
 
-        this.WhenActivated((CompositeDisposable d) =>
+        this.WhenActivated((ContainerDisposable d) =>
         {
-            Observable.FromAsync(() => Task.Run(() => _mediator.Send(new FetchTags())))
-                .ObserveOn(RxApp.MainThreadScheduler)
+            d.Add(Observable.FromAsync(() => Task.Run(() => _mediator.Send(new FetchTags())))
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(tags =>
                 {
                     _log.Information("Found {Count} tags", tags.Count);
@@ -109,7 +109,7 @@ public partial class TaggerScreenViewModel : ViewModelBase, IActivatableViewMode
                         updater.Clear();
                         updater.AddOrUpdate(tags);
                     });
-                }).DisposeWith(d);
+                }));
         });
 
 
@@ -216,13 +216,11 @@ public partial class TaggerScreenViewModel : ViewModelBase, IActivatableViewMode
     public TaggerScreenViewModel()
     {
         _mediator = null!;
-        _searchText = "";
         AddTagCommand = null!;
         AddNewTagCommand = null!;
         CycleOperationCommand = null!;
         ApplyCommand = null!;
         SaveCommand = null!;
-        _tags = [];
         _tagsHelper = null!;
 
         var txn1 = new TaggedTransaction

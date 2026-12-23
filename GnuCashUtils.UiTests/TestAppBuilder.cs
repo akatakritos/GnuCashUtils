@@ -1,9 +1,13 @@
 using Avalonia;
 using Avalonia.Headless;
-using Avalonia.ReactiveUI;
+using ReactiveUI.Avalonia.Reactive;
 using GnuCashUtils.UiTests;
 
 [assembly: AvaloniaTestApplication(typeof(TestAppBuilder))]
+// ReactiveUI's builder runs once per process and binds RxSchedulers.MainThreadScheduler to the dispatcher
+// that exists at that moment. With the default per-test isolation each test gets a new application and
+// dispatcher, so every test after the first would schedule onto a dead one.
+[assembly: AvaloniaTestIsolation(AvaloniaTestIsolationLevel.PerAssembly)]
 
 namespace GnuCashUtils.UiTests;
 
@@ -17,5 +21,5 @@ public class TestAppBuilder
         .UseSkia()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
         .WithInterFont()
-        .UseReactiveUI();
+        .UseReactiveUI(_ => { });
 }

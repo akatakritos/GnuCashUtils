@@ -30,7 +30,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [Reactive] public partial NavItem? SelectedNavItem { get; set; }
     [Reactive] public partial string GnuCashFile { get; set; }
-    [Reactive] public partial string CopyMessage { get; set; }
+    [Reactive] public partial string CopyMessage { get; set; } = "";
 
     public ReactiveCommand<Unit, Unit> BackupCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenFileCommand { get; }
@@ -43,7 +43,6 @@ public partial class MainWindowViewModel : ViewModelBase
         store ??= Locator.Current.GetService<IAccountStore>()!;
         GnuCashFile = configService!.CurrentConfig.Database;
         dbConnectionFactory.SetDatabase(GnuCashFile);
-        _copyMessage = "";
 
         OpenFileCommand = ReactiveCommand.CreateFromTask(() => store.Load());
         OpenFileCommand.Execute();

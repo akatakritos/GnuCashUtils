@@ -19,10 +19,9 @@ public partial class ReportingScreenViewModel: ViewModelBase
     {
         Reports.AddRange(reports);
 
-        var canExecute = this.WhenAnyValue(x => x.SelectedReport)
+        var canExecute = Observable.Switch(this.WhenAnyValue(x => x.SelectedReport)
             .WhereNotNull()
-            .Select(r => r.ExecuteCommand.CanExecute)
-            .Switch();
+            .Select(r => r.ExecuteCommand.CanExecute));
 
         ExecuteSelectedReportCommand = ReactiveCommand.CreateFromObservable(() => SelectedReport!.ExecuteCommand.Execute(Unit.Default), canExecute);
     }

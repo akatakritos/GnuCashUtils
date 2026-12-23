@@ -59,7 +59,7 @@ public class PricesScreenViewModelTests
         // tests control when loading happens, and the activation tests activate themselves.
         public PricesScreenViewModel BuildSubject()
         {
-            RxApp.MainThreadScheduler = ImmediateScheduler.Instance;
+            RxSchedulers.MainThreadScheduler = ImmediateScheduler.Instance;
             MockDbFactory.DatabaseChanged.Returns(DatabaseChanged);
 
             MockMediator.Send(Arg.Any<FetchCommodities>(), Arg.Any<CancellationToken>())

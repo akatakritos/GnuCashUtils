@@ -12,6 +12,7 @@ using DynamicData.Aggregation;
 using DynamicData.Binding;
 using GnuCashUtils.Core;
 using MediatR;
+using ReactiveUI.Primitives.Reactive.Disposables;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using Unit = System.Reactive.Unit;
@@ -44,7 +45,7 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
     /// </summary>
     [Reactive] public partial bool ShowAllCommodities { get; set; }
 
-    [Reactive] public partial string StatusMessage { get; set; }
+    [Reactive] public partial string StatusMessage { get; set; } = "";
     [Reactive] public partial bool IsError { get; set; }
 
     /// <summary>
@@ -67,8 +68,6 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
 
     public PricesScreenViewModel(IMediator mediator, IDbConnectionFactory dbConnectionFactory)
     {
-        _statusMessage = "";
-
         // Handlers do synchronous Dapper work, so run them off the UI thread
         Task<List<CommodityPriceInfo>> FetchCommodities(System.Threading.CancellationToken ct) =>
             Task.Run(() => mediator.Send(new FetchCommodities(), ct), ct);
@@ -77,7 +76,7 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
             .Select(showAll => (Func<PriceRow, bool>)(row => showAll || row.Shares != 0));
 
         // No ObserveOn in these pipelines: the cache is only edited from command results, which
-        // ReactiveCommand already delivers on RxApp.MainThreadScheduler. Binding synchronously keeps
+        // ReactiveCommand already delivers on RxSchedulers.MainThreadScheduler. Binding synchronously keeps
         // Rows in step with the cache.
         var visibleRows = _rowsCache.Connect()
             .AutoRefresh(x => x.IsPending)
@@ -88,10 +87,10 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
             .SortAndBind(out _rows, SortExpressionComparer<PriceRow>.Ascending(x => x.Symbol))
             .Subscribe();
 
-        visibleRows
+        _pendingCountHelper = visibleRows
             .Filter(x => x.IsPending)
             .Count()
-            .ToProperty(this, x => x.PendingCount, out _pendingCountHelper);
+            .ToProperty(this, x => x.PendingCount);
 
         var hasRows = visibleRows.Count().StartWith(0).Select(c => c > 0);
         var idle = _busy.Select(b => !b);
@@ -122,7 +121,7 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
                 (load, fetch, save) => load || fetch || save)
             .DistinctUntilChanged()
             .Subscribe(_busy);
-        _busy.ToProperty(this, x => x.IsBusy, out _isBusyHelper);
+        _isBusyHelper = _busy.ToProperty(this, x => x.IsBusy);
 
         LoadCommand.Subscribe(commodities =>
         {
@@ -139,23 +138,24 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
 
         // A different book was opened: rows hold GUIDs from the old file, so drop them immediately
         // (saving them would write prices for commodities that don't exist) and reload once idle.
-        dbConnectionFactory.DatabaseChanged
-            .ObserveOn(RxApp.MainThreadScheduler)
+        var idleAfterDatabaseChanged = dbConnectionFactory.DatabaseChanged
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
             .Do(_ =>
             {
                 _rowsCache.Clear();
                 SetStatus("", isError: false);
             })
-            .Select(_ => _busy.Where(busy => !busy).Take(1))
-            .Switch()
+            .Select(_ => _busy.Where(busy => !busy).Take(1));
+        // Observable.Switch called explicitly: .Switch() is ambiguous with ReactiveUI.Binding's ObservedProperty.Switch
+        Observable.Switch(idleAfterDatabaseChanged)
             // Hop to the next dispatcher tick so the reload doesn't start inside _busy's own OnNext
-            .ObserveOn(RxApp.MainThreadScheduler)
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
             // Execute() bypasses canExecute, which may not have caught up with _busy yet. Errors
             // already go to ThrownExceptions; Catch just keeps this subscription alive.
             .SelectMany(_ => LoadCommand.Execute().Catch(Observable.Empty<List<CommodityPriceInfo>>()))
             .Subscribe();
 
-        this.WhenActivated((CompositeDisposable _) =>
+        this.WhenActivated((ContainerDisposable _) =>
         {
             // The screen is cached by MainWindow, so only load the first time it's shown;
             // otherwise switching tabs would throw away fetched-but-unsaved prices.

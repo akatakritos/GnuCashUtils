@@ -4,8 +4,8 @@ using System.Reactive.Disposables;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Avalonia.ReactiveUI;
 using GnuCashUtils.Core;
+using ReactiveUI.Primitives.Reactive.Disposables;
 using ReactiveUI;
 using Splat;
 
@@ -18,11 +18,10 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     public MainWindow()
     {
         InitializeComponent();
-        this.WhenActivated((CompositeDisposable d) =>
+        this.WhenActivated((ContainerDisposable d) =>
         {
-            this.WhenAnyValue(x => x.ViewModel!.SelectedNavItem)
-                .Subscribe(ShowScreen)
-                .DisposeWith(d);
+            d.Add(this.WhenAnyValue(x => x.ViewModel!.SelectedNavItem)
+                .Subscribe(ShowScreen));
         });
     }
 

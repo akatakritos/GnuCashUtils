@@ -9,6 +9,7 @@ using DynamicData;
 using GnuCashUtils.Core;
 using GnuCashUtils.Tagger;
 using MediatR;
+using ReactiveUI.Primitives.Reactive.Disposables;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using Tag = GnuCashUtils.Core.Tag;
@@ -33,17 +34,16 @@ public partial class TransactionReportViewModel : ViewModelBase, IReport, IActiv
             .Select(t => t != null);
         ExecuteCommand = ReactiveCommand.CreateFromTask(OnExecute, canExecute);
 
-        this.WhenActivated(d =>
+        this.WhenActivated((ContainerDisposable d) =>
         {
             
-            Observable.FromAsync(ct => _mediator.Send(new FetchTags(), ct))
-                .ObserveOn(RxApp.MainThreadScheduler)
+            d.Add(Observable.FromAsync(ct => _mediator.Send(new FetchTags(), ct))
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(tags =>
                 {
                     Tags.Clear();
                     Tags.AddRange(tags.OrderBy(t => t.ToString()));
-                })
-                .DisposeWith(d);
+                }));
 
         });
 

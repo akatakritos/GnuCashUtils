@@ -7,7 +7,6 @@ using GnuCashUtils.Prices;
 using MediatR;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using Xunit.Abstractions;
 
 namespace GnuCashUtils.UiTests.Prices;
 

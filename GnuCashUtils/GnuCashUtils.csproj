@@ -9,33 +9,40 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <!-- ReactiveUI's System.Reactive flavour puts ReactiveObject, ReactiveCommand etc. in this namespace -->
+        <Using Include="ReactiveUI.Reactive" />
+        <Using Include="ReactiveUI.Binding.Reactive" />
+        <Using Include="ReactiveUI.Avalonia.Reactive" />
+    </ItemGroup>
+
+    <ItemGroup>
         <AvaloniaResource Include="Assets\**" />
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Avalonia" Version="11.3.12" />
-        <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.12" />
-        <PackageReference Include="Avalonia.Desktop" Version="11.3.12" />
-        <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12" />
-        <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.12" />
-        <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
-        <PackageReference Condition="'$(Configuration)' == 'Debug'" Include="Avalonia.Diagnostics" Version="11.3.12" />
-        <PackageReference Include="Avalonia.ReactiveUI" Version="11.3.8" />
+        <PackageReference Include="Avalonia" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
+        <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
         <PackageReference Include="CsvHelper" Version="34.1.0" />
         <PackageReference Include="Dapper" Version="2.1.100" />
         <PackageReference Include="Dapper.SqlBuilder" Version="2.1.100" />
         <PackageReference Include="MediatR" Version="12.4.1" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
-        <PackageReference Include="ReactiveUI.SourceGenerators" Version="2.1.8">
-          <PrivateAssets>all</PrivateAssets>
-          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
+        <PackageReference Include="DynamicData" Version="9.5.0" />
+        <PackageReference Include="ReactiveUI.Avalonia.Reactive" Version="12.1.9" />
+        <!-- ReactiveUI.Avalonia.Reactive 12.1.9 only requires Binding.Avalonia.Reactive 12.1.0, which calls internals
+             of Binding.Reactive 12.1.0 and throws MethodAccessException at startup against the 12.2.0 that
+             ReactiveUI.Reactive 28.1.0 brings. Keep this in step with ReactiveUI.Reactive's Binding version. -->
+        <PackageReference Include="ReactiveUI.Binding.Avalonia.Reactive" Version="12.2.0" />
+        <PackageReference Include="ReactiveUI.Reactive" Version="28.1.0" />
         <PackageReference Include="Serilog" Version="4.4.2" />
         <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
         <PackageReference Include="SerilogTimings" Version="3.1.0" />
-        <PackageReference Include="Splat.Microsoft.Extensions.DependencyInjection" Version="15.3.1" />
-        <PackageReference Include="Splat.Serilog" Version="15.3.1" />
+        <PackageReference Include="Splat.Microsoft.Extensions.DependencyInjection" Version="23.1.0" />
+        <PackageReference Include="Splat.Serilog" Version="23.1.0" />
         <PackageReference Include="Handlebars.Net" Version="2.5.0" />
         <PackageReference Include="System.CommandLine" Version="3.0.1" />
         <PackageReference Include="YamlDotNet" Version="18.1.2" />

@@ -12,6 +12,7 @@ using Dapper;
 using DynamicData;
 using GnuCashUtils.Core;
 using MediatR;
+using ReactiveUI.Primitives.Reactive.Disposables;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using Splat;
@@ -39,29 +40,27 @@ public partial class BulkEditScreenViewModel : ViewModelBase, IActivatableViewMo
     public BulkEditScreenViewModel(IMediator? mediator = null, IScheduler? threadPoolScheduler = null,
         IAccountStore? store = null)
     {
-        _accounts = [];
         mediator ??= Locator.Current.GetRequiredService<IMediator>()!;
         store ??= Locator.Current.GetRequiredService<IAccountStore>();
         _threadPoolScheduler = threadPoolScheduler ?? TaskPoolScheduler.Default;
         SearchText = "";
 
-        store.Accounts
+        _accountsHelper = store.Accounts
             .Connect()
-            .ObserveOn(RxApp.MainThreadScheduler)
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
             .ToSortedCollection(x => x.FullName)
-            .ToProperty(this, x => x.Accounts, out _accountsHelper);
+            .ToProperty(this, x => x.Accounts, initialValue: []);
 
-        this.WhenActivated(d => { _accountsHelper.DisposeWith(d); });
+        this.WhenActivated((ContainerDisposable d) => { d.Add(_accountsHelper); });
 
-        var accountTransactions = this.WhenAnyValue(x => x.SourceAccount)
-            .Merge(_refreshRequested)
-            .Where(x => x != null)
-            .Select(x => x!.Guid)
-            .Throttle(TimeSpan.FromMilliseconds(250), _threadPoolScheduler)
-            .DistinctUntilChanged()
-            .Select(accountGuid =>
-                Observable.FromAsync((ct) => Task.Run(() => mediator.Send(new FetchTransactions(accountGuid), ct), ct)))
-            .Switch()
+        var accountTransactions = Observable.Switch(this.WhenAnyValue(x => x.SourceAccount)
+                .Merge(_refreshRequested)
+                .Where(x => x != null)
+                .Select(x => x!.Guid)
+                .Throttle(TimeSpan.FromMilliseconds(250), _threadPoolScheduler)
+                .DistinctUntilChanged()
+                .Select(accountGuid =>
+                    Observable.FromAsync((ct) => Task.Run(() => mediator.Send(new FetchTransactions(accountGuid), ct), ct))))
             .Publish();
         accountTransactions.Connect();
 
@@ -72,7 +71,7 @@ public partial class BulkEditScreenViewModel : ViewModelBase, IActivatableViewMo
             .CombineLatest(searchText)
             .Select(x =>
                 x.Item1.Where(t => t.Description?.Contains(x.Item2, StringComparison.OrdinalIgnoreCase) == true))
-            .ObserveOn(RxApp.MainThreadScheduler)
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
             .Subscribe(x =>
             {
                 Transactions.Clear();

@@ -58,7 +58,7 @@ public class BulkEditScreenViewModelTests
         {
             // ImmediateScheduler makes ObserveOn(MainThreadScheduler) synchronous.
             // TestScheduler controls the Throttle so tests advance virtual time instead of waiting.
-            RxApp.MainThreadScheduler = ImmediateScheduler.Instance;
+            RxSchedulers.MainThreadScheduler = ImmediateScheduler.Instance;
 
             var accounts = new SourceCache<Account, string>(x => x.Guid);
             accounts.AddOrUpdate([SampleSourceAccount, SampleDestinationAccount]);

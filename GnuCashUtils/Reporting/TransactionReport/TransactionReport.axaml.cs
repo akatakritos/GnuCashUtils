@@ -1,4 +1,3 @@
-using Avalonia.ReactiveUI;
 
 namespace GnuCashUtils.Reporting.TransactionReport;
 

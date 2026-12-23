@@ -8,7 +8,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.12" />
+        <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
         <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
         <PackageReference Include="coverlet.collector" Version="10.1.1">
           <PrivateAssets>all</PrivateAssets>
@@ -17,16 +17,17 @@
         <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
         <PackageReference Include="NSubstitute" Version="6.2.0" />
-        <PackageReference Include="ReactiveUI.Testing" Version="20.1.1" />
-        <PackageReference Include="xunit" Version="2.9.3" />
-        <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
+        <PackageReference Include="ReactiveUI.Testing.Reactive" Version="28.1.0" />
+        <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
           <PrivateAssets>all</PrivateAssets>
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
+        <PackageReference Include="xunit.v3" Version="3.2.2" />
     </ItemGroup>
 
     <ItemGroup>
         <Using Include="Xunit" />
+        <Using Include="ReactiveUI.Reactive" />
         <Using Include="GnuCashUtils.Tests" />
     </ItemGroup>
 

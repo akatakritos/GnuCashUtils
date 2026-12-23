@@ -1,6 +1,5 @@
 using Avalonia;
 using System;
-using Avalonia.ReactiveUI;
 using GnuCashUtils.BulkEdit;
 using GnuCashUtils.Categorization;
 using GnuCashUtils.Cli;
@@ -54,7 +53,7 @@ sealed class Program
             .UsePlatformDetect()
             .WithInterFont()
             .LogToTrace()
-            .UseReactiveUI();
+            .UseReactiveUI(_ => { });
 
     private static void RegisterUiServices()
     {

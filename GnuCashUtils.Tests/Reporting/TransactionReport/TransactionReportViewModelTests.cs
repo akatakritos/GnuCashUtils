@@ -29,7 +29,7 @@ public class TransactionReportViewModelTests
 
         public TransactionReportViewModel BuildSubject()
         {
-            RxApp.MainThreadScheduler = ImmediateScheduler.Instance;
+            RxSchedulers.MainThreadScheduler = ImmediateScheduler.Instance;
             var vm = new TransactionReportViewModel(MockMediator);
             return vm;
         }

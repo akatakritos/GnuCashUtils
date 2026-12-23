@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using DynamicData;
 using GnuCashUtils.Core;
 using MediatR;
+using ReactiveUI.Primitives.Reactive.Disposables;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using Splat;
@@ -54,9 +55,6 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
     public CategorizationScreenViewModel(IMediator? mediator = null, IConfigService? configService = null,
         IAccountStore? store = null, IClassifierBuilder? classifierBuilder = null)
     {
-        _accounts = [];
-        _accountTree = [];
-
         CsvFilePath = "";
         StatusMessage = "";
         _configService = configService ?? Locator.Current.GetRequiredService<IConfigService>();
@@ -64,22 +62,22 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
         _classifierBuilder = classifierBuilder ?? Locator.Current.GetRequiredService<IClassifierBuilder>()!;
         store ??= Locator.Current.GetRequiredService<IAccountStore>();
 
-        store.Accounts
+        _accountsHelper = store.Accounts
             .Connect()
-            .ObserveOn(RxApp.MainThreadScheduler)
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
             .ToSortedCollection(x => x.FullName)
-            .ToProperty(this, x => x.Accounts, out _accountsHelper);
+            .ToProperty(this, x => x.Accounts, initialValue: []);
 
-        store.AccountTree
+        _accountTreeHelper = store.AccountTree
             .Connect()
-            .ObserveOn(RxApp.MainThreadScheduler)
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
             .ToSortedCollection(x => x.FullName)
-            .ToProperty(this, x => x.AccountTree, out _accountTreeHelper);
+            .ToProperty(this, x => x.AccountTree, initialValue: []);
 
-        this.WhenActivated(d =>
+        this.WhenActivated((ContainerDisposable d) =>
         {
-            _accountsHelper.DisposeWith(d);
-            _accountTreeHelper.DisposeWith(d);
+            d.Add(_accountsHelper);
+            d.Add(_accountTreeHelper);
         });
 
 
@@ -90,7 +88,7 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
         _source.Connect()
             .Filter(filter)
             .Sort(Comparer<CategorizationRowViewModel>.Create((a, b) => a.CsvIndex.CompareTo(b.CsvIndex)))
-            .ObserveOn(RxApp.MainThreadScheduler)
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
             .Bind(out _filteredRows)
             .Subscribe();
 
@@ -101,20 +99,20 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
             .Publish()
             .RefCount();
 
-        errorCount.ToProperty(this, x => x.InvalidCount, out _invalidCountHelper);
+        _invalidCountHelper = errorCount.ToProperty(this, x => x.InvalidCount);
 
         SaveCommand = ReactiveCommand.CreateFromTask(
             Save,
             canExecute: errorCount.Select(n => n == 0));
 
 
-        _classifierBuilder.Status
+        _isBuildingClassifierHelper = _classifierBuilder.Status
             .Select(s => s == ClassifierBuilder.BuilderStatus.Running)
-            .ToProperty(this, x => x.IsBuildingClassifier, out _isBuildingClassifierHelper);
+            .ToProperty(this, x => x.IsBuildingClassifier);
 
-        _classifierBuilder.Progress
+        _buildingProgressHelper = _classifierBuilder.Progress
             .Sample(Observable.Interval(TimeSpan.FromMilliseconds(100)))
-            .ToProperty(this, x => x.BuildingProgress, out _buildingProgressHelper);
+            .ToProperty(this, x => x.BuildingProgress);
     }
 
     private async Task Save()
@@ -204,8 +202,6 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
 
     public CategorizationScreenViewModel()
     {
-        _accounts = [];
-        _accountTree = [];
         _mediator = null!;
         _configService = null!;
         _classifierBuilder = null!;
@@ -233,14 +229,14 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
             new() { Guid = "g3", Name = "Gas", FullName = "Expenses:Auto:Gas", ParentGuid = "", Children = [] },
         };
 
-        Observable.Return((IReadOnlyCollection<Account>)sampleAccounts)
-            .ToProperty(this, x => x.Accounts, out _accountsHelper);
-        Observable.Return((IReadOnlyCollection<Account>)[])
-            .ToProperty(this, x => x.AccountTree, out _accountTreeHelper);
-        Observable.Return(false)
-            .ToProperty(this, x => x.IsBuildingClassifier, out _isBuildingClassifierHelper);
-        Observable.Return(0.0)
-            .ToProperty(this, x => x.BuildingProgress, out _buildingProgressHelper);
+        _accountsHelper = Observable.Return((IReadOnlyCollection<Account>)sampleAccounts)
+            .ToProperty(this, x => x.Accounts);
+        _accountTreeHelper = Observable.Return((IReadOnlyCollection<Account>)[])
+            .ToProperty(this, x => x.AccountTree);
+        _isBuildingClassifierHelper = Observable.Return(false)
+            .ToProperty(this, x => x.IsBuildingClassifier);
+        _buildingProgressHelper = Observable.Return(0.0)
+            .ToProperty(this, x => x.BuildingProgress);
 
         SaveCommand = ReactiveCommand.Create(() => { });
 
@@ -269,8 +265,8 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
             }
         });
 
-        Observable.Return(_source.Items.Count(r => !r.IsValid))
-            .ToProperty(this, x => x.InvalidCount, out _invalidCountHelper);
+        _invalidCountHelper = Observable.Return(_source.Items.Count(r => !r.IsValid))
+            .ToProperty(this, x => x.InvalidCount);
     }
 
     #endregion
