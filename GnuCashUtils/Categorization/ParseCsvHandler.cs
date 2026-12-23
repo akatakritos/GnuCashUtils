@@ -5,7 +5,6 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using CsvHelper;
-using CsvHelper.Configuration;
 using GnuCashUtils.Core;
 using MediatR;
 
@@ -22,22 +21,24 @@ public class ParseCsvHandler : IRequestHandler<ParseCsvRequest, List<CsvRow>>
         var mapping = ParseHeadersDsl(request.Config.Headers);
         var rows = new List<CsvRow>();
 
-        using var reader = new StreamReader(request.FilePath);
-        var csvConfig = new CsvConfiguration(CultureInfo.InvariantCulture)
+        var csvOptions = new CsvReaderOptions
         {
-            HasHeaderRecord = false,
-            IgnoreBlankLines = false,
+            Separator = ',',
+            HasHeader = false,
+            SkipEmptyLines = false,
+            TrimWhitespace = false,
+            FormatProvider = CultureInfo.InvariantCulture,
         };
-        using var csv = new CsvReader(reader, csvConfig);
+        await using var csv = CsvReader.FromFile(request.FilePath, csvOptions);
 
         for (int i = 0; i < request.Config.Skip; i++)
-            await csv.ReadAsync();
+            await csv.ReadAsync(cancellationToken);
 
-        while (await csv.ReadAsync())
+        while (await csv.ReadAsync(cancellationToken))
         {
-            var dateStr = mapping.DateColumnIndex >= 0 ? csv.GetField(mapping.DateColumnIndex) ?? "" : "";
-            var descStr = mapping.DescriptionColumnIndex >= 0 ? csv.GetField(mapping.DescriptionColumnIndex) ?? "" : "";
-            var amtStr = mapping.AmountColumnIndex >= 0 ? csv.GetField(mapping.AmountColumnIndex) ?? "" : "";
+            var dateStr = GetFieldOrEmpty(csv, mapping.DateColumnIndex);
+            var descStr = GetFieldOrEmpty(csv, mapping.DescriptionColumnIndex);
+            var amtStr = GetFieldOrEmpty(csv, mapping.AmountColumnIndex);
 
             if (string.IsNullOrWhiteSpace(dateStr) && string.IsNullOrWhiteSpace(descStr))
                 continue;
@@ -50,6 +51,9 @@ public class ParseCsvHandler : IRequestHandler<ParseCsvRequest, List<CsvRow>>
 
         return rows;
     }
+
+    private static string GetFieldOrEmpty(CsvReader csv, int index) =>
+        index >= 0 && index < csv.FieldCount ? csv.GetString(index) : "";
 
     private record ColumnMapping(int DateColumnIndex, string DateFormat, int DescriptionColumnIndex, int AmountColumnIndex);
 

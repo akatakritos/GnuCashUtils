@@ -7,7 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CsvHelper;
-using CsvHelper.Configuration;
 using GnuCashUtils.BulkEdit;
 using GnuCashUtils.Core;
 using MediatR;
@@ -29,13 +28,15 @@ public class WriteCsvHandler : IRequestHandler<WriteCsv>
     
     public async Task Handle(WriteCsv request, CancellationToken cancellationToken)
     {
-        var csvConfig = new CsvConfiguration(CultureInfo.InvariantCulture)
+        var csvOptions = new CsvWriterOptions
         {
-            ShouldQuote = _ => true,
+            Quoting = CsvQuoting.Always,
+            NewLine = "\r\n",
+            FormatProvider = CultureInfo.InvariantCulture,
         };
 
         await using var writer = new StreamWriter(request.OutputPath);
-        await using var csv = new CsvWriter(writer, csvConfig);
+        await using var csv = CsvWriter.Create(writer, csvOptions);
 
         csv.WriteField("Date");
         csv.WriteField("Transaction ID");
@@ -56,7 +57,7 @@ public class WriteCsvHandler : IRequestHandler<WriteCsv>
         csv.WriteField("Reconcile Date");
         csv.WriteField("Rate/Price");
 
-        await csv.NextRecordAsync();
+        await csv.EndRecordAsync(cancellationToken);
         
         var bankAccount = _accountStore.Accounts.Items.FirstOrDefault(a => a.FullName == request.Bank.Account);
         if (bankAccount == null)
@@ -83,13 +84,13 @@ public class WriteCsvHandler : IRequestHandler<WriteCsv>
             csv.WriteField(bankAccount.FullName);
             csv.WriteField(bankAccount.Name);
             csv.WriteField(bankAmount.ToString("$#,##0.00;-$#,##0.00"));
-            csv.WriteField(bankAmount);
+            csv.WriteField(bankAmount.ToString(CultureInfo.InvariantCulture));
             csv.WriteField(bankAmount.ToString("$#,##0.00;-$#,##0.00"));
-            csv.WriteField(bankAmount);
+            csv.WriteField(bankAmount.ToString(CultureInfo.InvariantCulture));
             csv.WriteField("c"); // cleared
             csv.WriteField("");
             csv.WriteField("1.0000");
-            await csv.NextRecordAsync();
+            await csv.EndRecordAsync(cancellationToken);
             
             // transfer split
             var transferAmount = -bankAmount;
@@ -105,13 +106,13 @@ public class WriteCsvHandler : IRequestHandler<WriteCsv>
             csv.WriteField(row.SelectedAccount.FullName);
             csv.WriteField(row.SelectedAccount.Name);
             csv.WriteField(transferAmount.ToString("$#,##0.00;-$#,##0.00"));
-            csv.WriteField(transferAmount);
+            csv.WriteField(transferAmount.ToString(CultureInfo.InvariantCulture));
             csv.WriteField(transferAmount.ToString("$#,##0.00;-$#,##0.00"));
-            csv.WriteField(transferAmount);
+            csv.WriteField(transferAmount.ToString(CultureInfo.InvariantCulture));
             csv.WriteField("n"); // cleared
             csv.WriteField("");
             csv.WriteField("1.0000");
-            await csv.NextRecordAsync();
+            await csv.EndRecordAsync(cancellationToken);
         }
 
         _log.Information("Saved {TransactionCount} transactions to {OutputPath}", request.Transactions.Count, request.OutputPath);
