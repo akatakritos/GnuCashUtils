@@ -144,6 +144,17 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
         var account = Accounts.FirstOrDefault(a => a.FullName == bankConfig.Account);
         if (account is null) throw new InvalidOperationException($"Account '{bankConfig.Account}' not found.");
 
+        var unknownRules = _configService.CurrentConfig.Rules
+            .Where(r => Accounts.All(a => a.FullName != r.Category))
+            .ToList();
+        if (unknownRules.Count > 0)
+        {
+            var details = string.Join("\n", unknownRules.Select(r => $"  - '{r.Name}' → '{r.Category}'"));
+            _log.Warning("Rule(s) reference accounts not found in the chart of accounts:\n{Details}", details);
+            await ShowError.Handle(
+                $"{unknownRules.Count} rule(s) in config.yml reference accounts not found in the chart of accounts:\n{details}");
+        }
+
         NaiveBayesianClassifier classifier;
         using (_log.TimeOperation("Train classifier"))
         {
@@ -167,7 +178,10 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
                 if (rule is not null)
                 {
                     var ruleAccount = Accounts.FirstOrDefault(a => a.FullName == rule.Category);
-                    rowVm.SetFromClassifier(ruleAccount, 1.0, $"Rule: {rule.Name}");
+                    var ruleLabel = ruleAccount is null
+                        ? $"Rule '{rule.Name}' matched but account '{rule.Category}' was not found"
+                        : $"Rule: {rule.Name}";
+                    rowVm.SetFromClassifier(ruleAccount, 1.0, ruleLabel);
                     updater.AddOrUpdate(rowVm);
                     continue;
                 }

@@ -234,4 +234,32 @@ public class CategorizationScreenViewModelTests
         gasRow.Confidence.Should().Be(1.0);
         gasRow.IgnoredLabel.Should().Be("Rule: Gas Station Override");
     }
+
+    [Fact]
+    public async Task ARuleReferencingAnUnknownAccountWarnsAndLeavesTheRowUnassigned()
+    {
+        _fixture.AppConfig.Rules.Add(new ClassificationRule
+        {
+            Name = "Typo Rule",
+            Description = "Gas Station",
+            Category = "Expenses:Automobile:Gass",
+        });
+        var vm = _fixture.BuildSubject();
+
+        string? warning = null;
+        vm.ShowError.RegisterHandler(ctx =>
+        {
+            warning = ctx.Input;
+            ctx.SetOutput(Unit.Default);
+        });
+
+        await vm.LoadCsv(Fixtures.File("sample.csv"));
+
+        warning.Should().Contain("Typo Rule").And.Contain("Expenses:Automobile:Gass");
+
+        var gasRow = vm.Rows.Single(r => r.Description == "Gas Station");
+        gasRow.SelectedAccount.Should().BeNull();
+        gasRow.IsValid.Should().BeFalse();
+        gasRow.IgnoredLabel.Should().Contain("Typo Rule").And.Contain("Expenses:Automobile:Gass");
+    }
 }
