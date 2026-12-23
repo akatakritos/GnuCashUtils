@@ -2,6 +2,8 @@
 
 Tool for adding features to manage sqlite based gnucash files in an easier way
 
+This project uses a CLI ticket system for task management. Run `tk help` when you need to use it.
+
 ## Architecture
 
 - MVVM using ReactiveUI
