@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Reactive;
 using System.Reactive.Linq;
 using Avalonia.Controls;
@@ -22,7 +23,7 @@ public partial class BulkEditScreen : ReactiveUserControl<BulkEditScreenViewMode
         var canMove = selectedItems.Select(i => i.Count > 0).StartWith(false);
 
         MoveCommand = ReactiveCommand.CreateFromObservable(
-            () => ViewModel!.MoveCommand.Execute(),
+            () => ViewModel!.MoveCommand.Execute(TransactionsGrid.SelectedItems.OfType<TransactionViewModel>().ToList()),
             canMove);
         
         MoveButton.Command = MoveCommand;
