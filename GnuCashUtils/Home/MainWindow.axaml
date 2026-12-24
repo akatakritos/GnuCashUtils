@@ -21,11 +21,11 @@
         <Border Grid.Row="0"
                 Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
                 Padding="8">
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+            <Grid ColumnDefinitions="*,Auto,Auto">
                 <TextBox
                     Grid.Column="0"
                     Text="{Binding GnuCashFile}"
-                    IsEnabled="False" />
+                    IsReadOnly="True" />
                 <TextBlock
                     Grid.Column="1"
                     Text="{Binding CopyMessage}"
@@ -38,12 +38,6 @@
                     LeadingIcon="{x:Static local:FontAwesomeIcons.FloppyDisk}"
                     Text="Backup"
                     Command="{Binding BackupCommand}" />
-                <controls:IconButton
-                    Grid.Column="3"
-                    Margin="8 0 0 0"
-                    LeadingIcon="{x:Static local:FontAwesomeIcons.FolderOpen}"
-                    Text="Open"
-                    Click="SaveButton_Click" />
             </Grid>
         </Border>
 

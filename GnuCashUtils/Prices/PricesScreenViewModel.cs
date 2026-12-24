@@ -66,7 +66,7 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
 
     public ViewModelActivator Activator { get; } = new();
 
-    public PricesScreenViewModel(IMediator mediator, IDbConnectionFactory dbConnectionFactory)
+    public PricesScreenViewModel(IMediator mediator)
     {
         // Handlers do synchronous Dapper work, so run them off the UI thread
         Task<List<CommodityPriceInfo>> FetchCommodities(System.Threading.CancellationToken ct) =>
@@ -135,25 +135,6 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
             .Merge(FetchCommand.ThrownExceptions)
             .Merge(SaveCommand.ThrownExceptions)
             .Subscribe(ex => SetStatus(ex.Message, isError: true));
-
-        // A different book was opened: rows hold GUIDs from the old file, so drop them immediately
-        // (saving them would write prices for commodities that don't exist) and reload once idle.
-        var idleAfterDatabaseChanged = dbConnectionFactory.DatabaseChanged
-            .ObserveOn(RxSchedulers.MainThreadScheduler)
-            .Do(_ =>
-            {
-                _rowsCache.Clear();
-                SetStatus("", isError: false);
-            })
-            .Select(_ => _busy.Where(busy => !busy).Take(1));
-        // Observable.Switch called explicitly: .Switch() is ambiguous with ReactiveUI.Binding's ObservedProperty.Switch
-        Observable.Switch(idleAfterDatabaseChanged)
-            // Hop to the next dispatcher tick so the reload doesn't start inside _busy's own OnNext
-            .ObserveOn(RxSchedulers.MainThreadScheduler)
-            // Execute() bypasses canExecute, which may not have caught up with _busy yet. Errors
-            // already go to ThrownExceptions; Catch just keeps this subscription alive.
-            .SelectMany(_ => LoadCommand.Execute().Catch(Observable.Empty<List<CommodityPriceInfo>>()))
-            .Subscribe();
 
         this.WhenActivated((ContainerDisposable _) =>
         {

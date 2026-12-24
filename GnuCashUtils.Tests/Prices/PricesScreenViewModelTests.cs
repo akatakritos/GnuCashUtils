@@ -22,8 +22,6 @@ public class PricesScreenViewModelTests
         public static readonly DateOnly QuoteDate = new(2026, 12, 22);
 
         public IMediator MockMediator = Substitute.For<IMediator>();
-        public IDbConnectionFactory MockDbFactory = Substitute.For<IDbConnectionFactory>();
-        public Subject<string> DatabaseChanged = new();
 
         public static List<CommodityPriceInfo> SampleCommodities() =>
         [
@@ -60,7 +58,6 @@ public class PricesScreenViewModelTests
         public PricesScreenViewModel BuildSubject()
         {
             RxSchedulers.MainThreadScheduler = ImmediateScheduler.Instance;
-            MockDbFactory.DatabaseChanged.Returns(DatabaseChanged);
 
             MockMediator.Send(Arg.Any<FetchCommodities>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult(Commodities));
@@ -69,7 +66,7 @@ public class PricesScreenViewModelTests
             MockMediator.Send(Arg.Any<SavePrices>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult(SaveResult));
 
-            return new PricesScreenViewModel(MockMediator, MockDbFactory);
+            return new PricesScreenViewModel(MockMediator);
         }
     }
 
@@ -260,38 +257,6 @@ public class PricesScreenViewModelTests
         await vm.LoadCommand.IsExecuting.Where(x => !x).FirstAsync().ToTask();
 
         vm.Rows.Should().HaveCount(2);
-    }
-
-    [Fact]
-    public async Task OpeningADifferentBookReloadsAndDiscardsFetchedPrices()
-    {
-        var vm = await BuildLoadAndFetch();
-        _fixture.Commodities = [new("other", "MutualFunds", "OTHER", "Other Book Fund", 1m, "usd-2", 10m, null)];
-
-        _fixture.DatabaseChanged.OnNext("/other.gnucash");
-        await vm.LoadCommand.IsExecuting.Where(x => !x).FirstAsync().ToTask();
-
-        vm.Rows.Select(r => r.Symbol).Should().Equal("OTHER");
-        vm.PendingCount.Should().Be(0);
-    }
-
-    [Fact]
-    public async Task OpeningADifferentBookWhileBusyReloadsWhenIdle()
-    {
-        var vm = await BuildAndLoad();
-        var fetch = new TaskCompletionSource<IReadOnlyList<StockQuote>>();
-        _fixture.MockMediator.Send(Arg.Any<FetchQuotes>(), Arg.Any<CancellationToken>()).Returns(_ => fetch.Task);
-        _fixture.Commodities = [new("other", "MutualFunds", "OTHER", "Other Book Fund", 1m, "usd-2", 10m, null)];
-
-        vm.FetchCommand.Execute().Subscribe(_ => { }, _ => { });
-        _fixture.DatabaseChanged.OnNext("/other.gnucash");
-        fetch.SetResult(_fixture.Quotes);
-        // IsBusy briefly goes false between the fetch ending and the reload starting, so wait on the reload itself
-        await vm.WhenAnyValue(x => x.StatusMessage).Where(s => s.StartsWith("Loaded"))
-            .FirstAsync().Timeout(TimeSpan.FromSeconds(2)).ToTask();
-
-        vm.Rows.Select(r => r.Symbol).Should().Equal("OTHER");
-        vm.Rows.Should().OnlyContain(r => r.NewPrice == null);
     }
 
     [Fact]

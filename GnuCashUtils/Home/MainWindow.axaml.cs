@@ -45,15 +45,4 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
 
         ContentArea.Content = cached.View;
     }
-
-    private async void SaveButton_Click(object? sender, RoutedEventArgs e)
-    {
-        var result = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions());
-        if (result.Count > 0)
-        {
-            ViewModel!.GnuCashFile = result[0].Path.AbsolutePath;
-            // failures are logged by MainWindowViewModel via ThrownExceptions
-            ViewModel!.OpenFileCommand.Execute().Subscribe(_ => { }, _ => { });
-        }
-    }
 }

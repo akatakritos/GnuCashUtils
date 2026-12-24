@@ -17,8 +17,6 @@ public class PricesScreenTests(ITestOutputHelper output)
     private static readonly DateOnly QuoteDate = new(2026, 12, 22);
 
     private readonly IMediator _mediator = Substitute.For<IMediator>();
-    private readonly IDbConnectionFactory _dbFactory = Substitute.For<IDbConnectionFactory>();
-    private readonly System.Reactive.Subjects.Subject<string> _databaseChanged = new();
 
     private static List<CommodityPriceInfo> Commodities() =>
     [
@@ -48,8 +46,7 @@ public class PricesScreenTests(ITestOutputHelper output)
         _mediator.Send(Arg.Any<SavePrices>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new SavePricesResult(4, 0)));
 
-        _dbFactory.DatabaseChanged.Returns(_databaseChanged);
-        var vm = new PricesScreenViewModel(_mediator, _dbFactory);
+        var vm = new PricesScreenViewModel(_mediator);
         var screen = new PricesScreen { ViewModel = vm };
         var window = UiTestHelpers.ShowInWindow(screen);
         UiTestHelpers.PumpUntil(() => vm.Rows.Count > 0 && !vm.IsBusy);
@@ -152,26 +149,5 @@ public class PricesScreenTests(ITestOutputHelper output)
         Screenshot(window, "prices-5-locked-error");
 
         screen.Find<TextBlock>("StatusText").Text.Should().Contain("GnuCash has this file open");
-    }
-
-    [AvaloniaFact]
-    public void OpeningADifferentBookReplacesRowsAndDropsFetchedPrices()
-    {
-        var (window, screen, vm) = BuildScreen();
-        Click(screen.Find<IconButton>("FetchButton"));
-        UiTestHelpers.PumpUntil(() => vm.PendingCount > 0 && !vm.IsBusy);
-        _mediator.Send(Arg.Any<FetchCommodities>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new List<CommodityPriceInfo>
-            {
-                new("other", "MutualFunds", "VTSAX", "Total Stock Market Index", 10m, Usd, 140m, LastDate)
-            }));
-
-        _databaseChanged.OnNext("/Users/someone/other.gnucash");
-        UiTestHelpers.PumpUntil(() => vm.Rows.Count == 1 && !vm.IsBusy);
-        Screenshot(window, "prices-6-other-book");
-
-        screen.Find<DataGrid>("PricesGrid").VisibleRows().Select(r => r.CellTexts().First())
-            .Should().Equal("VTSAX");
-        screen.Find<IconButton>("SaveButton").IsEffectivelyEnabled.Should().BeFalse();
     }
 }

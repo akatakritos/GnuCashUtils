@@ -32,11 +32,12 @@ public partial class MainWindowViewModel : ViewModelBase
     ];
 
     [Reactive] public partial NavItem? SelectedNavItem { get; set; }
-    [Reactive] public partial string GnuCashFile { get; set; }
     [Reactive] public partial string CopyMessage { get; set; } = "";
 
+    /// <summary>The book from config.yml. Fixed for the lifetime of the app.</summary>
+    public string GnuCashFile { get; }
+
     public ReactiveCommand<Unit, Unit> BackupCommand { get; }
-    public ReactiveCommand<Unit, Unit> OpenFileCommand { get; }
 
     public MainWindowViewModel(IDbConnectionFactory? dbConnectionFactory = null, IConfigService? configService = null,
         IAccountStore? store = null)
@@ -47,9 +48,9 @@ public partial class MainWindowViewModel : ViewModelBase
         GnuCashFile = configService!.CurrentConfig.Database;
         dbConnectionFactory.SetDatabase(GnuCashFile);
 
-        OpenFileCommand = ReactiveCommand.CreateFromTask(() => store.Load());
-        OpenFileCommand.ThrownExceptions.Subscribe(ex => _log.Error(ex, "Failed to load accounts"));
-        OpenFileCommand.Execute().Subscribe(_ => { }, _ => { });
+        var loadAccounts = ReactiveCommand.CreateFromTask(() => store.Load());
+        loadAccounts.ThrownExceptions.Subscribe(ex => _log.Error(ex, "Failed to load accounts"));
+        loadAccounts.Execute().Subscribe(_ => { }, _ => { });
 
         if (Design.IsDesignMode)
         {
@@ -63,8 +64,5 @@ public partial class MainWindowViewModel : ViewModelBase
             File.Copy(GnuCashFile, newPath, overwrite: false);
             CopyMessage = "Copied to " + newPath;
         });
-
-        this.WhenAnyValue(x => x.GnuCashFile)
-            .Subscribe(file => dbConnectionFactory.SetDatabase(file));
     }
 }
