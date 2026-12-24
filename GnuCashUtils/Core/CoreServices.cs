@@ -1,3 +1,4 @@
+using System;
 using GnuCashUtils.Core.Behaviors;
 using GnuCashUtils.Prices;
 using MediatR;
@@ -20,8 +21,11 @@ public static class CoreServices
         });
         services.AddSingleton<IDbConnectionFactory, SqliteConnectionFactory>();
         services.AddSingleton<IConfigService, ConfigService>();
-        // TODO: swap for a real provider (Tiingo) once there's an API key in config.yml
-        services.AddSingleton<IStockFetcher, DummyStockFetcher>();
+        services.AddHttpClient<IStockFetcher, TiingoStockFetcher>(client =>
+        {
+            client.BaseAddress = TiingoStockFetcher.BaseAddress;
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
         return services;
     }
 }

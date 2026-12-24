@@ -8,6 +8,17 @@ public class AppConfig
     public string Database { get; set; } = "";
     public List<BankConfig> Banks { get; set; } = [];
     public List<ClassificationRule> Rules { get; set; } = [];
+    public ApiConfig Api { get; set; } = new();
+}
+
+public class ApiConfig
+{
+    public TiingoConfig Tiingo { get; set; } = new();
+}
+
+public class TiingoConfig
+{
+    public string ApiKey { get; set; } = "";
 }
 
 public class BankConfig

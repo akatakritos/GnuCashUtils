@@ -32,6 +32,7 @@
         <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
         <PackageReference Include="DynamicData" Version="9.5.0" />
+        <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
         <PackageReference Include="ReactiveUI.Avalonia.Reactive" Version="12.1.9" />
         <!-- ReactiveUI.Avalonia.Reactive 12.1.9 only requires Binding.Avalonia.Reactive 12.1.0, which calls internals
              of Binding.Reactive 12.1.0 and throws MethodAccessException at startup against the 12.2.0 that

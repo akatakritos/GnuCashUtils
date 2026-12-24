@@ -1,6 +1,10 @@
 # the path to the gnucash file (sqlite format)
 database: "/Users/mattburke/Documents/gnucash/test.gnucash"
 
+api:
+  tiingo:
+    api_key: get_your_own_key
+
 # banks define matchers for csv files that we can process and tell us which preamble rows to skip
 banks:
   - name: Discover
