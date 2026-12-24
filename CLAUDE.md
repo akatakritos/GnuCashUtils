@@ -4,6 +4,14 @@ Tool for adding features to manage sqlite based gnucash files in an easier way
 
 This project uses a CLI ticket system for task management. Run `tk help` when you need to use it.
 
+## Debugging from logs
+
+The GUI writes Serilog output (Debug level, includes SQL queries and MediatR request logging) to a daily rolling file: `~/.config/GnuCashUtils/logs/gnucashutils-YYYYMMDD.log` (or `$XDG_CONFIG_HOME/GnuCashUtils/logs/`). Last 7 days are kept. When the user reports a crash or odd behaviour, read the newest file there before guessing. CLI mode logs to stderr only.
+
+## ReactiveUI gotcha: `Execute()` is cold
+
+`command.Execute()` does nothing until subscribed. For fire-and-forget use `.Execute().Subscribe(_ => { }, _ => { })` (see `MainWindowViewModel`) and log failures via `ThrownExceptions`.
+
 ## Architecture
 
 - MVVM using ReactiveUI

@@ -1,5 +1,6 @@
 using Avalonia;
 using System;
+using System.IO;
 using GnuCashUtils.BulkEdit;
 using GnuCashUtils.Categorization;
 using GnuCashUtils.Cli;
@@ -40,6 +41,13 @@ sealed class Program
             .WriteTo.Console(
                 outputTemplate:
                 "[{Timestamp:yyyy-MM-dd HH:mm:ss.ff} {SourceContext,-48} {Level:u3}] {Message:lj}{NewLine}{Exception}")
+            .WriteTo.File(
+                Path.Combine(ConfigService.ResolveConfigDir(), "logs", "gnucashutils-.log"),
+                rollingInterval: RollingInterval.Day,
+                retainedFileCountLimit: 7,
+                shared: true,
+                outputTemplate:
+                "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff} {SourceContext,-48} {Level:u3}] {Message:lj}{NewLine}{Exception}")
             .CreateLogger();
 
         var app = BuildAvaloniaApp();

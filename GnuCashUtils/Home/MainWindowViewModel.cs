@@ -11,6 +11,7 @@ using GnuCashUtils.Reporting;
 using GnuCashUtils.Tagger;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
+using Serilog;
 using Splat;
 
 namespace GnuCashUtils.Home;
@@ -19,6 +20,8 @@ public record NavItem(string Key, string Label, string Icon, Type ScreenVmType);
 
 public partial class MainWindowViewModel : ViewModelBase
 {
+    private static readonly Serilog.ILogger _log = Log.ForContext<MainWindowViewModel>();
+
     public IReadOnlyList<NavItem> NavItems { get; } =
     [
         new("bulk-edit", "Bulk Edit", FontAwesomeIcons.PenToSquare, typeof(BulkEditScreenViewModel)),
@@ -45,7 +48,8 @@ public partial class MainWindowViewModel : ViewModelBase
         dbConnectionFactory.SetDatabase(GnuCashFile);
 
         OpenFileCommand = ReactiveCommand.CreateFromTask(() => store.Load());
-        OpenFileCommand.Execute();
+        OpenFileCommand.ThrownExceptions.Subscribe(ex => _log.Error(ex, "Failed to load accounts"));
+        OpenFileCommand.Execute().Subscribe(_ => { }, _ => { });
 
         if (Design.IsDesignMode)
         {

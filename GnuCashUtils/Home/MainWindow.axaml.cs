@@ -52,7 +52,8 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         if (result.Count > 0)
         {
             ViewModel!.GnuCashFile = result[0].Path.AbsolutePath;
-            ViewModel!.OpenFileCommand.Execute();
+            // failures are logged by MainWindowViewModel via ThrownExceptions
+            ViewModel!.OpenFileCommand.Execute().Subscribe(_ => { }, _ => { });
         }
     }
 }
