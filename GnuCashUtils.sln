@@ -6,6 +6,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GnuCashUtils.Tests", "GnuCa
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GnuCashUtils.UiTests", "GnuCashUtils.UiTests\GnuCashUtils.UiTests.csproj", "{DFEF1431-F10B-4AB7-ABF8-317F378722EE}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GnuCashUtils.Benchmarks", "GnuCashUtils.Benchmarks\GnuCashUtils.Benchmarks.csproj", "{879DD383-1423-4370-94A1-736B825A5F1E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -52,6 +54,18 @@ Global
 		{DFEF1431-F10B-4AB7-ABF8-317F378722EE}.Release|x64.Build.0 = Release|Any CPU
 		{DFEF1431-F10B-4AB7-ABF8-317F378722EE}.Release|x86.ActiveCfg = Release|Any CPU
 		{DFEF1431-F10B-4AB7-ABF8-317F378722EE}.Release|x86.Build.0 = Release|Any CPU
+		{879DD383-1423-4370-94A1-736B825A5F1E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{879DD383-1423-4370-94A1-736B825A5F1E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{879DD383-1423-4370-94A1-736B825A5F1E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{879DD383-1423-4370-94A1-736B825A5F1E}.Debug|x64.Build.0 = Debug|Any CPU
+		{879DD383-1423-4370-94A1-736B825A5F1E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{879DD383-1423-4370-94A1-736B825A5F1E}.Debug|x86.Build.0 = Debug|Any CPU
+		{879DD383-1423-4370-94A1-736B825A5F1E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{879DD383-1423-4370-94A1-736B825A5F1E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{879DD383-1423-4370-94A1-736B825A5F1E}.Release|x64.ActiveCfg = Release|Any CPU
+		{879DD383-1423-4370-94A1-736B825A5F1E}.Release|x64.Build.0 = Release|Any CPU
+		{879DD383-1423-4370-94A1-736B825A5F1E}.Release|x86.ActiveCfg = Release|Any CPU
+		{879DD383-1423-4370-94A1-736B825A5F1E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

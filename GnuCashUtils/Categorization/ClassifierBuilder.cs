@@ -21,6 +21,15 @@ public class ClassifierBuilder: IClassifierBuilder
         Running,
     }
 
+    // Start from the primary account's splits (splits_account_guid_index) and fan out to the other splits of the
+    // same transaction (splits_tx_guid_index). The previous "scan splits + exists subquery" form took ~3.4s.
+    public const string TrainingRowsSql = @"
+select t.description, o.account_guid, o.value_num, o.value_denom
+from splits p
+         join splits o on o.tx_guid = p.tx_guid and o.account_guid <> p.account_guid
+         join transactions t on t.guid = p.tx_guid
+where p.account_guid = @accountGuid";
+
     private readonly IDbConnectionFactory _dbConnectionFactory;
     private readonly IAccountStore _accountStore;
 
@@ -62,13 +71,7 @@ public class ClassifierBuilder: IClassifierBuilder
 
             _progress.OnNext(0);
 
-            using var reader = conn.ExecuteReader(@"
-            select transactions.guid, transactions.description, accounts.guid as account_guid, splits.value_num, splits.value_denom
-from transactions
-         join splits on splits.tx_guid = transactions.guid and splits.account_guid <> @accountGuid
-         join accounts on accounts.guid = splits.account_guid
-where exists (select 1 from splits where splits.tx_guid = transactions.guid and splits.account_guid = @accountGuid)
-", new { accountGuid = primaryAccountGuid });
+            using var reader = conn.ExecuteReader(TrainingRowsSql, new { accountGuid = primaryAccountGuid });
 
 
             var processed = 0;
