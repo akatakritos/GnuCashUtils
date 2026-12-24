@@ -8,3 +8,4 @@ GnuCashUtils/config.yml
 GnuCashUtils.sln.DotSettings.user
 notes/
 GnuCashUtils.UiTests/screenshots/
+BenchmarkDotNet.Artifacts/
