@@ -5,6 +5,7 @@
         xmlns:home="clr-namespace:GnuCashUtils.Home"
         xmlns:local="clr-namespace:GnuCashUtils"
         xmlns:controls="clr-namespace:GnuCashUtils.Core.Controls"
+        xmlns:toasts="clr-namespace:GnuCashUtils.Core.Toasts"
         mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="700"
         x:Class="GnuCashUtils.Home.MainWindow"
         x:DataType="home:MainWindowViewModel"
@@ -15,25 +16,20 @@
         <home:MainWindowViewModel />
     </Design.DataContext>
 
+    <Panel>
     <Grid RowDefinitions="Auto,*">
 
         <!-- Top bar: file picker + backup -->
         <Border Grid.Row="0"
                 Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
                 Padding="8">
-            <Grid ColumnDefinitions="*,Auto,Auto">
+            <Grid ColumnDefinitions="*,Auto">
                 <TextBox
                     Grid.Column="0"
                     Text="{Binding GnuCashFile}"
                     IsReadOnly="True" />
-                <TextBlock
-                    Grid.Column="1"
-                    Text="{Binding CopyMessage}"
-                    VerticalAlignment="Center"
-                    Foreground="Green"
-                    Margin="8 0 0 0" />
                 <controls:IconButton
-                    Grid.Column="2"
+                    Grid.Column="1"
                     Margin="8 0 0 0"
                     LeadingIcon="{x:Static local:FontAwesomeIcons.FloppyDisk}"
                     Text="Backup"
@@ -73,5 +69,9 @@
 
         </Grid>
     </Grid>
+
+    <!-- Toast overlay: anything can push messages via IToastService -->
+    <toasts:ToastHost DataContext="{Binding Toasts}" />
+    </Panel>
 
 </Window>

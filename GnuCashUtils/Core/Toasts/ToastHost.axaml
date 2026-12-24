@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:toasts="clr-namespace:GnuCashUtils.Core.Toasts"
+             xmlns:local="clr-namespace:GnuCashUtils"
+             x:Class="GnuCashUtils.Core.Toasts.ToastHost"
+             x:DataType="toasts:IToastService"
+             HorizontalAlignment="Right"
+             VerticalAlignment="Bottom"
+             Margin="16"
+             IsHitTestVisible="True">
+
+    <UserControl.Styles>
+        <Style Selector="Border.toast">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.25" />
+                </Transitions>
+            </Setter>
+            <Setter Property="Background" Value="#2B2B2B" />
+            <Setter Property="BorderThickness" Value="4 0 0 0" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="12 10" />
+            <Setter Property="Margin" Value="0 4 0 0" />
+            <Setter Property="MinWidth" Value="260" />
+            <Setter Property="MaxWidth" Value="420" />
+            <Setter Property="BoxShadow" Value="0 2 8 0 #66000000" />
+        </Style>
+        <Style Selector="Border.toast.dismissing">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Border.toast.success">
+            <Setter Property="BorderBrush" Value="#4CAF50" />
+        </Style>
+        <Style Selector="Border.toast.warning">
+            <Setter Property="BorderBrush" Value="#FFA000" />
+        </Style>
+        <Style Selector="Border.toast.error">
+            <Setter Property="BorderBrush" Value="#E53935" />
+        </Style>
+        <Style Selector="Border.toast.success TextBlock.icon">
+            <Setter Property="Foreground" Value="#4CAF50" />
+        </Style>
+        <Style Selector="Border.toast.warning TextBlock.icon">
+            <Setter Property="Foreground" Value="#FFA000" />
+        </Style>
+        <Style Selector="Border.toast.error TextBlock.icon">
+            <Setter Property="Foreground" Value="#E53935" />
+        </Style>
+    </UserControl.Styles>
+
+    <ItemsControl ItemsSource="{Binding Toasts}">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="toasts:Toast">
+                <Border Classes="toast"
+                        Classes.success="{Binding IsSuccess}"
+                        Classes.warning="{Binding IsWarning}"
+                        Classes.error="{Binding IsError}"
+                        Classes.dismissing="{Binding IsDismissing}">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <TextBlock Grid.Column="0" Classes="icon"
+                                   FontFamily="{StaticResource FontAwesomeIcons}" FontWeight="Black"
+                                   Text="{Binding Icon}" FontSize="16"
+                                   VerticalAlignment="Center" Margin="0 0 10 0" />
+                        <TextBlock Grid.Column="1" Text="{Binding Message}" Foreground="White"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Button Grid.Column="2" Name="DismissButton" Padding="6 2" Margin="10 0 0 0"
+                                Background="Transparent" VerticalAlignment="Top"
+                                Click="OnDismissClick">
+                            <TextBlock FontFamily="{StaticResource FontAwesomeIcons}" FontWeight="Black"
+                                       Text="{x:Static local:FontAwesomeIcons.Xmark}" Foreground="#BBBBBB"
+                                       FontSize="12" />
+                        </Button>
+                    </Grid>
+                </Border>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

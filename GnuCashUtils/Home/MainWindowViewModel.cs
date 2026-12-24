@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using GnuCashUtils.BulkEdit;
 using GnuCashUtils.Categorization;
 using GnuCashUtils.Core;
+using GnuCashUtils.Core.Toasts;
 using GnuCashUtils.Prices;
 using GnuCashUtils.Reporting;
 using GnuCashUtils.Tagger;
@@ -32,16 +33,18 @@ public partial class MainWindowViewModel : ViewModelBase
     ];
 
     [Reactive] public partial NavItem? SelectedNavItem { get; set; }
-    [Reactive] public partial string CopyMessage { get; set; } = "";
 
     /// <summary>The book from config.yml. Fixed for the lifetime of the app.</summary>
     public string GnuCashFile { get; }
 
+    public IToastService Toasts { get; }
+
     public ReactiveCommand<Unit, Unit> BackupCommand { get; }
 
     public MainWindowViewModel(IDbConnectionFactory? dbConnectionFactory = null, IConfigService? configService = null,
-        IAccountStore? store = null)
+        IAccountStore? store = null, IToastService? toasts = null)
     {
+        Toasts = toasts ?? Locator.Current.GetService<IToastService>() ?? new ToastService();
         dbConnectionFactory ??= Locator.Current.GetService<IDbConnectionFactory>()!;
         configService ??= Locator.Current.GetService<IConfigService>()!;
         store ??= Locator.Current.GetService<IAccountStore>()!;
@@ -52,17 +55,17 @@ public partial class MainWindowViewModel : ViewModelBase
         loadAccounts.ThrownExceptions.Subscribe(ex => _log.Error(ex, "Failed to load accounts"));
         loadAccounts.Execute().Subscribe(_ => { }, _ => { });
 
-        if (Design.IsDesignMode)
-        {
-            CopyMessage = "Copied to /Users/mattburke/personal-copy.sqlite.12345.gnucash";
-        }
-
         BackupCommand = ReactiveCommand.CreateRunInBackground(() =>
         {
             var ext = Path.GetExtension(GnuCashFile);
             var newPath = Path.ChangeExtension(GnuCashFile, DateTime.UtcNow.ToString("yyyyMMddHHmmss") + ext);
             File.Copy(GnuCashFile, newPath, overwrite: false);
-            CopyMessage = "Copied to " + newPath;
+            Toasts.Success("Backed up to " + newPath);
+        });
+        BackupCommand.ThrownExceptions.Subscribe(ex =>
+        {
+            _log.Error(ex, "Backup failed");
+            Toasts.Error("Backup failed: " + ex.Message, persistent: true);
         });
     }
 }

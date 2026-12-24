@@ -5,6 +5,7 @@ using GnuCashUtils.BulkEdit;
 using GnuCashUtils.Categorization;
 using GnuCashUtils.Cli;
 using GnuCashUtils.Core;
+using GnuCashUtils.Core.Toasts;
 using GnuCashUtils.Prices;
 using GnuCashUtils.Reporting;
 using GnuCashUtils.Reporting.TransactionReport;
@@ -84,6 +85,7 @@ sealed class Program
         services.AddTransient<IReport, TransactionReportViewModel>();
         services.AddTransient<IViewFor<TransactionReportViewModel>, TransactionReport>();
         
+        services.AddSingleton<IToastService, ToastService>();
         services.AddSingleton<IAccountStore, AccountStore>();
         services.AddTransient<IClassifierBuilder, ClassifierBuilder>();
         services.UseMicrosoftDependencyResolver();
