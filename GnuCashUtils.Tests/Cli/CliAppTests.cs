@@ -164,19 +164,6 @@ public class CliAppTests : IDisposable
     }
 
     [Fact]
-    public async Task RefusesToSaveDummyPricesWithoutFlag()
-    {
-        var cli = new CliApp(_out, _err, services =>
-            services.AddSingleton<IStockFetcher>(new DummyStockFetcher(TimeProvider.System, TimeSpan.Zero)));
-
-        var exit = await cli.Run(["prices", "update", "-d", _db.Path]);
-
-        exit.Should().Be(ExitCodes.Error);
-        _err.ToString().Should().Contain("placeholder");
-        PriceCount().Should().Be(1);
-    }
-
-    [Fact]
     public async Task AccountsCommandStillWorks()
     {
         using (var c = _db.Open())

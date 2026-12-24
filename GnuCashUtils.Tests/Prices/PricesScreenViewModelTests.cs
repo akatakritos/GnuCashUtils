@@ -340,18 +340,18 @@ public class PricesScreenViewModelTests
     }
 
     [Fact]
-    public void SettingNewPriceDateRaisesIsPending()
+    public void IsPendingRequiresIncludePriceAndDate()
     {
         var row = PriceRow.FromInfo(Fixture.SampleCommodities()[0]);
         row.NewPrice = 5m;
         row.Include = true;
-        var changed = new List<string?>();
-        row.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        row.IsPending.Should().BeFalse();
 
         row.NewPriceDate = Fixture.QuoteDate;
-
-        changed.Should().Contain(nameof(PriceRow.IsPending));
         row.IsPending.Should().BeTrue();
+
+        row.Include = false;
+        row.IsPending.Should().BeFalse();
     }
 
     [Fact]
@@ -375,14 +375,13 @@ public class PricesScreenViewModelTests
     }
 
     [Fact]
-    public void ChangingNewPriceRaisesDerivedPropertyChanges()
+    public void InitialMarketValueUsesLastPriceAndShares()
     {
-        var row = PriceRow.FromInfo(Fixture.SampleCommodities()[0]);
-        var changed = new List<string?>();
-        row.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        // Guards constructor ordering: the derived properties must see LastPrice/Shares from the first emission
+        var row = PriceRow.FromInfo(Fixture.SampleCommodities()[1]);
 
-        row.NewPrice = 5m;
-
-        changed.Should().Contain([nameof(PriceRow.Change), nameof(PriceRow.MarketValue), nameof(PriceRow.IsPending)]);
+        row.MarketValue.Should().Be(64389.75m);
+        row.Change.Should().BeNull();
+        row.IsPending.Should().BeFalse();
     }
 }

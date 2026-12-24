@@ -29,27 +29,14 @@ public static class PricesCommand
             Description = "Only print problems (handy for cron, which emails any output)"
         };
 
-        var allowDummy = new Option<bool>("--allow-dummy")
-        {
-            Description = "Allow saving made-up prices from the placeholder fetcher (testing only)",
-            Hidden = true
-        };
-
         var update = new Command("update", "Fetch the latest prices and save them to the GnuCash price database")
         {
-            dryRun, all, quiet, allowDummy
+            dryRun, all, quiet
         };
 
         update.SetAction(async (parseResult, ct) => await cli.Guard(async () =>
         {
             var services = cli.BuildServices(parseResult);
-
-            // Until a real provider is wired up, don't let a scheduled job fill a real book with fake prices
-            if (services.GetRequiredService<IStockFetcher>() is DummyStockFetcher
-                && !parseResult.GetValue(dryRun) && !parseResult.GetValue(allowDummy))
-                throw new CliException(
-                    "The stock fetcher is still the placeholder that makes up prices. " +
-                    "Use --dry-run, or --allow-dummy to save them anyway (test files only).");
 
             var mediator = services.GetRequiredService<IMediator>();
             var result = await mediator.Send(

@@ -229,13 +229,13 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
 
 public partial class PriceRow : ViewModelBase
 {
-    public required string CommodityGuid { get; init; }
-    public required string CurrencyGuid { get; init; }
-    public required string Symbol { get; init; }
-    public required string Name { get; init; }
-    public decimal Shares { get; init; }
-    public decimal? LastPrice { get; init; }
-    public DateOnly? LastPriceDate { get; init; }
+    public string CommodityGuid { get; }
+    public string CurrencyGuid { get; }
+    public string Symbol { get; }
+    public string Name { get; }
+    public decimal Shares { get; }
+    public decimal? LastPrice { get; }
+    public DateOnly? LastPriceDate { get; }
 
     [Reactive] public partial decimal? NewPrice { get; set; }
     [Reactive] public partial DateOnly? NewPriceDate { get; set; }
@@ -245,38 +245,47 @@ public partial class PriceRow : ViewModelBase
     /// <summary>
     /// True when this row has a fetched price that should be written to GnuCash.
     /// </summary>
-    public bool IsPending => Include && NewPrice is > 0 && NewPriceDate != null;
+    [ObservableAsProperty] public partial bool IsPending { get; }
 
     /// <summary>
     /// Fractional change from the last stored price to the fetched price (0.01 = 1%).
     /// </summary>
-    public decimal? Change => NewPrice is { } p && LastPrice is > 0 ? (p - LastPrice.Value) / LastPrice.Value : null;
+    [ObservableAsProperty] public partial decimal? Change { get; }
 
     /// <summary>
     /// Market value of the holding at the newest known price.
     /// </summary>
-    public decimal? MarketValue => (NewPrice ?? LastPrice) is { } p ? p * Shares : null;
+    [ObservableAsProperty] public partial decimal? MarketValue { get; }
 
-    public PriceRow()
+    // The fixed fields are assigned before the pipelines below are built: WhenAnyValue emits the
+    // current value on subscribe, so the derived properties must see LastPrice and Shares already set.
+    public PriceRow(CommodityPriceInfo info)
     {
-        this.WhenAnyValue(x => x.NewPrice, x => x.NewPriceDate, x => x.Include)
-            .Skip(1)
-            .Subscribe(_ =>
-            {
-                this.RaisePropertyChanged(nameof(IsPending));
-                this.RaisePropertyChanged(nameof(Change));
-                this.RaisePropertyChanged(nameof(MarketValue));
-            });
+        CommodityGuid = info.CommodityGuid;
+        CurrencyGuid = info.CurrencyGuid;
+        Symbol = info.Symbol;
+        Name = info.Name;
+        Shares = info.Shares;
+        LastPrice = info.LastPrice;
+        LastPriceDate = info.LastPriceDate;
+
+        // DistinctUntilChanged: AutoRefresh on IsPending re-filters and re-sorts the grid, so only
+        // announce real flips rather than every edit to an input.
+        _isPendingHelper = this.WhenAnyValue(x => x.Include, x => x.NewPrice, x => x.NewPriceDate,
+                (include, price, date) => include && price is > 0 && date != null)
+            .DistinctUntilChanged()
+            .ToProperty(this, x => x.IsPending);
+
+        _changeHelper = this.WhenAnyValue(x => x.NewPrice)
+            .Select(price => price is { } p && LastPrice is > 0 ? (p - LastPrice.Value) / LastPrice.Value : (decimal?)null)
+            .DistinctUntilChanged()
+            .ToProperty(this, x => x.Change);
+
+        _marketValueHelper = this.WhenAnyValue(x => x.NewPrice)
+            .Select(price => (price ?? LastPrice) is { } p ? p * Shares : (decimal?)null)
+            .DistinctUntilChanged()
+            .ToProperty(this, x => x.MarketValue);
     }
 
-    public static PriceRow FromInfo(CommodityPriceInfo info) => new()
-    {
-        CommodityGuid = info.CommodityGuid,
-        CurrencyGuid = info.CurrencyGuid,
-        Symbol = info.Symbol,
-        Name = info.Name,
-        Shares = info.Shares,
-        LastPrice = info.LastPrice,
-        LastPriceDate = info.LastPriceDate,
-    };
+    public static PriceRow FromInfo(CommodityPriceInfo info) => new(info);
 }
