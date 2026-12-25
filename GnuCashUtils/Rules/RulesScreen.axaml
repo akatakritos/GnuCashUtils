@@ -10,6 +10,56 @@
              x:DataType="rules:RulesScreenViewModel"
              Padding="8">
 
+    <UserControl.DataTemplates>
+        <!-- One row of the condition tree. Groups contain ItemsControls of these same templates, so nesting just recurses. -->
+        <DataTemplate DataType="rules:LeafNodeViewModel" x:DataType="rules:LeafNodeViewModel">
+            <StackPanel Margin="0 2" Spacing="2">
+                <Grid ColumnDefinitions="116,104,*,Auto" ColumnSpacing="4">
+                    <ComboBox Grid.Column="0" x:Name="LeafField" ItemsSource="{Binding FieldChoices}" SelectedItem="{Binding Field}"
+                              HorizontalAlignment="Stretch" />
+                    <Panel Grid.Column="1">
+                        <ComboBox x:Name="LeafOperator" ItemsSource="{Binding AmountOperatorChoices}"
+                                  SelectedValueBinding="{Binding Key}" SelectedValue="{Binding AmountOperator}"
+                                  IsVisible="{Binding IsAmount}" HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="rules:OperatorChoice">
+                                    <TextBlock Text="{Binding Label}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock x:Name="LeafOperatorLabel" Text="{Binding OperatorLabel}" IsVisible="{Binding !IsAmount}"
+                                   VerticalAlignment="Center" FontSize="12" />
+                    </Panel>
+                    <Grid Grid.Column="2" ColumnDefinitions="*,Auto,*" ColumnSpacing="4">
+                        <TextBox Grid.Column="0" x:Name="LeafValue" Text="{Binding Value}" />
+                        <TextBlock Grid.Column="1" Text="and" VerticalAlignment="Center" IsVisible="{Binding IsBetween}" />
+                        <TextBox Grid.Column="2" x:Name="LeafValue2" Text="{Binding Value2}" IsVisible="{Binding IsBetween}" />
+                    </Grid>
+                    <Button Grid.Column="3" Content="✕" Padding="6 2" ToolTip.Tip="Remove this condition" Command="{Binding RemoveCommand}" />
+                </Grid>
+                <TextBlock x:Name="LeafError" Text="{Binding Error}" Foreground="Firebrick" FontSize="11" TextWrapping="Wrap"
+                           IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate DataType="rules:GroupNodeViewModel" x:DataType="rules:GroupNodeViewModel">
+            <Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="2 0 0 0"
+                    Padding="8 2 0 2" Margin="0 4">
+                <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <ComboBox x:Name="GroupKind" ItemsSource="{Binding KindChoices}" SelectedItem="{Binding Kind}" MinWidth="72" />
+                        <Button Content="+ Condition" Padding="6 2" Command="{Binding AddConditionCommand}" />
+                        <Button Content="+ All" Padding="6 2" Command="{Binding AddAllCommand}" ToolTip.Tip="Add a group where every condition must hold" />
+                        <Button Content="+ Any" Padding="6 2" Command="{Binding AddAnyCommand}" ToolTip.Tip="Add a group where one condition is enough" />
+                        <Button Content="+ Not" Padding="6 2" Command="{Binding AddNotCommand}" ToolTip.Tip="Add a group that negates its conditions" />
+                        <Button Content="✕" Padding="6 2" ToolTip.Tip="Remove this group" Command="{Binding RemoveCommand}" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Children}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
     <DockPanel>
         <!-- Toolbar -->
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0 0 0 6">
@@ -121,26 +171,24 @@
                             </StackPanel>
 
                             <TextBlock Text="When" FontWeight="SemiBold" Margin="0 6 0 0" />
-                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4" ColumnSpacing="8"
-                                  IsEnabled="{Binding IsWhenSimple}">
-                                <TextBlock Grid.Row="0" Text="Description (regex)" VerticalAlignment="Center" />
-                                <TextBox Grid.Row="0" Grid.Column="1" x:Name="SimpleDescriptionBox" Text="{Binding SimpleDescription}"
-                                         PlaceholderText="QT|casey" />
-                                <TextBlock Grid.Row="1" Text="Amount less than" VerticalAlignment="Center" />
-                                <TextBox Grid.Row="1" Grid.Column="1" x:Name="SimpleAmountLtBox" Text="{Binding SimpleAmountLt}" />
-                                <TextBlock Grid.Row="2" Text="Amount greater than" VerticalAlignment="Center" />
-                                <TextBox Grid.Row="2" Grid.Column="1" x:Name="SimpleAmountGtBox" Text="{Binding SimpleAmountGt}" />
-                                <TextBlock Grid.Row="3" Text="Bank" VerticalAlignment="Center" />
-                                <AutoCompleteBox Grid.Row="3" Grid.Column="1" x:Name="SimpleBankBox" x:CompileBindings="False"
-                                                 Text="{Binding SimpleBank}"
-                                                 ItemsSource="{Binding $parent[UserControl].DataContext.BankNames}"
-                                                 MinimumPrefixLength="0" />
-                            </Grid>
-                            <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap"
-                                       Text="Amounts are as rules see them: positive is money spent. Anything more complex (all/any/not, between, several banks) is written as YAML below."
-                                       />
-                            <TextBox x:Name="WhenYamlBox" Text="{Binding WhenYaml}" AcceptsReturn="True" MinHeight="70" MaxHeight="160"
-                                     FontFamily="Menlo,Consolas,monospace" FontSize="12" TextWrapping="NoWrap" />
+
+                            <!-- Tree view: the root is an implicit "all of these" -->
+                            <StackPanel x:Name="WhenTreePanel" Spacing="4">
+                                <StackPanel Spacing="4">
+                                    <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap"
+                                               Text="All of these must hold. Amounts are as rules see them: positive is money spent." />
+                                    <StackPanel DataContext="{Binding Tree}" x:DataType="rules:GroupNodeViewModel" Spacing="4">
+                                        <ItemsControl x:Name="WhenTree" ItemsSource="{Binding Children}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <Button x:Name="AddConditionButton" Content="+ Condition" Padding="6 2" Command="{Binding AddConditionCommand}" />
+                                            <Button x:Name="AddAllButton" Content="+ All" Padding="6 2" Command="{Binding AddAllCommand}" />
+                                            <Button x:Name="AddAnyButton" Content="+ Any" Padding="6 2" Command="{Binding AddAnyCommand}" />
+                                            <Button x:Name="AddNotButton" Content="+ Not" Padding="6 2" Command="{Binding AddNotCommand}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+
                             <TextBlock x:Name="WhenSummaryText" Text="{Binding WhenSummary, StringFormat='Reads as: {0}'}" FontSize="11"
                                        Opacity="0.8" TextWrapping="Wrap" />
 

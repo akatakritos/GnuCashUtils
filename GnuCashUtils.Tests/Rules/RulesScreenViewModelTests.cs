@@ -123,6 +123,18 @@ public class RulesScreenViewModelTests
 
     private static string[] Names(RulesScreenViewModel vm) => vm.Rules.Select(r => r.Name).ToArray();
 
+    private static LeafNodeViewModel Leaf(RuleItemViewModel rule, int index = 0) => (LeafNodeViewModel)rule.Tree.Children[index];
+
+    private static LeafNodeViewModel AddLeaf(RuleItemViewModel rule, string field, string op, string value, string value2 = "")
+    {
+        var leaf = rule.Tree.AddCondition();
+        leaf.Field = field;
+        leaf.Operator = op;
+        leaf.Value = value;
+        leaf.Value2 = value2;
+        return leaf;
+    }
+
     private static async Task Run(ReactiveCommand<Unit, Unit> command) => await command.Execute();
 
     // ---- listing ----
@@ -185,7 +197,7 @@ public class RulesScreenViewModelTests
         var rule = vm.SelectedRule!;
 
         rule.Name = "groceries";
-        rule.SimpleDescription = "WHOLE FOODS";
+        AddLeaf(rule, "description", "matches", "WHOLE FOODS");
         rule.Actions[0].Text = "Expenses:Groceries";
 
         vm.HasErrors.Should().BeFalse();
@@ -217,7 +229,8 @@ public class RulesScreenViewModelTests
 
         Names(vm).Should().Equal("gas snack", "gas snack copy", "QuikTrip gas", "card payment");
         vm.SelectedRule.Should().BeSameAs(vm.Rules[1]);
-        vm.Rules[1].WhenYaml.Should().Be(vm.Rules[0].WhenYaml);
+        vm.Rules[1].WhenSummary.Should().Be(vm.Rules[0].WhenSummary);
+        vm.Rules[1].Tree.Children.Should().HaveCount(vm.Rules[0].Tree.Children.Count);
         vm.Rules[1].Actions.Select(a => a.Text).Should().Equal("Expenses:Dining");
         vm.Rules[1].Actions[0].Should().NotBeSameAs(vm.Rules[0].Actions[0], "actions are copied, not shared");
         vm.Rules[1].Note.Should().Be("small purchases");
@@ -340,91 +353,64 @@ public class RulesScreenViewModelTests
         vm.Rules[1].ProblemText.Should().Contain("not a valid tag");
     }
 
-    // ---- when: simple fields <-> yaml ----
+    // ---- when: condition tree ----
 
     [Fact]
-    public void SimpleFieldsWriteTheShorthandYamlAndRoundTrip()
+    public void TheTreeShowsTheRulesConditionAsRows()
+    {
+        var vm = _fixture.BuildSubject();
+
+        var rows = vm.Rules[0].Tree.Children.Cast<LeafNodeViewModel>().ToList();
+
+        rows.Select(r => (r.Field, r.Operator, r.Value)).Should().Equal(
+            ("description", "matches", "QT|casey"), ("amount", "lt", "10"));
+    }
+
+    [Fact]
+    public void EditingTheTreeUpdatesTheSummaryAndRestoringItIsNotDirty()
     {
         var vm = _fixture.BuildSubject();
         var rule = vm.Rules[1];
 
-        rule.SimpleAmountLt = "25";
-        rule.SimpleBank = "Discover";
+        var amount = AddLeaf(rule, "amount", "lt", "25");
+        AddLeaf(rule, "bank", "is", "Discover");
 
-        rule.WhenYaml.Should().Be("type: all\nconditions:\n- type: description\n  pattern: QT|casey\n- type: amount_lt\n  value: 25\n- type: bank\n  banks:\n  - Discover\n");
         rule.WhenSummary.Should().Be("description ~ /QT|casey/ AND amount < 25 AND bank = Discover");
-        rule.IsWhenSimple.Should().BeTrue();
 
-        rule.SimpleAmountLt = "";
-        rule.SimpleBank = "";
-        rule.WhenYaml.Should().Be("type: description\npattern: QT|casey\n");
+        amount.RemoveCommand.Execute().Subscribe();
+        rule.Tree.Children.Last().RemoveCommand.Execute().Subscribe();
+        rule.WhenSummary.Should().Be("description ~ /QT|casey/");
         vm.IsDirty.Should().BeFalse("back to the original");
     }
 
     [Fact]
-    public void EditingTheYamlUpdatesTheSimpleFields()
+    public void ABadNumberInARowBlocksSaving()
     {
         var vm = _fixture.BuildSubject();
         var rule = vm.Rules[1];
+        var amount = AddLeaf(rule, "amount", "lt", "10");
 
-        rule.WhenYaml = "type: all\nconditions:\n- type: description\n  pattern: SHELL\n- type: amount_gt\n  value: 3\n- type: amount_lt\n  value: 99.5\n- type: bank\n  banks: [Checking]\n";
+        amount.Value = "ten";
 
-        rule.IsWhenSimple.Should().BeTrue();
-        (rule.SimpleDescription, rule.SimpleAmountGt, rule.SimpleAmountLt, rule.SimpleBank)
-            .Should().Be(("SHELL", "3", "99.5", "Checking"));
-        vm.HasErrors.Should().BeFalse();
-    }
-
-    [Fact]
-    public void NestedConditionsDisableTheSimpleFieldsButStillValidateAndSummarize()
-    {
-        var vm = _fixture.BuildSubject();
-        var rule = vm.Rules[1];
-
-        rule.WhenYaml = "type: all\nconditions:\n- type: description\n  pattern: QT\n- type: not\n  condition:\n    type: description\n    pattern: GRILL\n";
-
-        rule.IsWhenSimple.Should().BeFalse();
-        rule.WhenSummary.Should().Be("description ~ /QT/ AND NOT description ~ /GRILL/");
-        vm.HasErrors.Should().BeFalse();
-
-        rule.WhenYaml = "type: any\nconditions:\n- type: description\n  pattern: QT\n- type: description\n  pattern: CASEY\n";
-        rule.IsWhenSimple.Should().BeFalse();
-
-        rule.WhenYaml = "type: description\npattern: QT\n";
-        rule.IsWhenSimple.Should().BeTrue("simple again, so the fields come back");
-        rule.SimpleDescription.Should().Be("QT");
-    }
-
-    [Fact]
-    public void InvalidYamlIsReportedInlineAndBlocksSaving()
-    {
-        var vm = _fixture.BuildSubject();
-        var rule = vm.Rules[1];
-
-        rule.WhenYaml = "description: [unclosed";
-
-        rule.IsWhenSimple.Should().BeFalse();
-        rule.HasErrors.Should().BeTrue();
-        rule.ProblemText.Should().Contain("when: Malformed YAML");
-        vm.SaveCommand.CanExecute.FirstAsync().Wait().Should().BeFalse();
-        rule.WhenSummary.Should().Be("(incomplete)");
-    }
-
-    [Fact]
-    public void ABadNumberInASimpleFieldBlocksSavingAndKeepsTheLastGoodYaml()
-    {
-        var vm = _fixture.BuildSubject();
-        var rule = vm.Rules[1];
-
-        rule.SimpleAmountLt = "ten";
-
-        rule.WhenYaml.Should().Be("type: description\npattern: QT|casey\n", "unchanged");
-        rule.ProblemText.Should().Contain("'ten' is not a number");
+        amount.Error.Should().Contain("'ten' is not a number");
+        rule.ProblemText.Should().Contain("when: 'ten' is not a number");
         vm.HasErrors.Should().BeTrue();
 
-        rule.SimpleAmountLt = "10";
+        amount.Value = "12";
         vm.HasErrors.Should().BeFalse();
-        rule.WhenYaml.Should().Contain("value: 10");
+        amount.Error.Should().BeEmpty();
+        rule.WhenSummary.Should().Contain("amount < 12");
+    }
+
+    [Fact]
+    public void AnIncompleteNewRowBlocksSaving()
+    {
+        var vm = _fixture.BuildSubject();
+
+        vm.Rules[1].Tree.AddCondition();
+
+        vm.HasErrors.Should().BeTrue();
+        vm.Rules[1].ProblemText.Should().Contain("enter a regex");
     }
 
     // ---- validation ----
@@ -434,10 +420,11 @@ public class RulesScreenViewModelTests
     {
         var vm = _fixture.BuildSubject();
 
-        vm.Rules[1].SimpleDescription = "QT(";
+        Leaf(vm.Rules[1]).Value = "QT(";
 
         vm.HasErrors.Should().BeTrue();
         vm.Rules[1].ProblemText.Should().Contain("description 'QT(' is not a valid regex");
+        Leaf(vm.Rules[1]).Error.Should().Contain("not a valid regex", "the row itself is flagged too");
         vm.Rules[0].HasErrors.Should().BeFalse("only the broken rule is flagged");
         vm.SaveCommand.CanExecute.FirstAsync().Wait().Should().BeFalse();
     }
@@ -447,9 +434,10 @@ public class RulesScreenViewModelTests
     {
         var vm = _fixture.BuildSubject();
 
-        vm.Rules[1].SimpleBank = "Nowhere";
+        var bank = AddLeaf(vm.Rules[1], "bank", "is", "Nowhere");
 
         vm.Rules[1].ProblemText.Should().Contain("unknown bank 'Nowhere'");
+        bank.Error.Should().Contain("unknown bank 'Nowhere'");
         vm.HasErrors.Should().BeTrue();
     }
 
@@ -523,7 +511,7 @@ public class RulesScreenViewModelTests
     public async Task SavingWithErrorsSendsNothing()
     {
         var vm = _fixture.BuildSubject();
-        vm.Rules[1].SimpleDescription = "QT(";
+        Leaf(vm.Rules[1]).Value = "QT(";
 
         await Run(vm.SaveCommand);
 
@@ -591,7 +579,7 @@ public class RulesScreenViewModelTests
         var vm = _fixture.BuildSubject();
 
         Names(vm).Should().Equal("gas snack", "QuikTrip gas", "card payment", "WHOLE FOODS");
-        vm.SelectedRule!.SimpleDescription.Should().Be("WHOLE FOODS");
+        Leaf(vm.SelectedRule!).Value.Should().Be("WHOLE FOODS");
         vm.SelectedRule.ThenSummary.Should().Be("account → Expenses:Groceries");
         vm.HasErrors.Should().BeFalse();
         vm.IsDirty.Should().BeTrue();
@@ -605,7 +593,7 @@ public class RulesScreenViewModelTests
         _fixture.Drafts.Request(new RuleDraft(@"QT\ 1234", null));
 
         vm.SelectedRule!.Name.Should().Be(@"QT\ 1234");
-        vm.SelectedRule.WhenYaml.Should().Contain("description");
+        vm.SelectedRule.Tree.Children.Cast<LeafNodeViewModel>().Select(l => l.Field).Should().Contain("description");
         vm.Rules.Should().HaveCount(4);
         _fixture.Drafts.TakePending().Should().BeNull("the editor consumed it");
     }
@@ -634,7 +622,7 @@ public class RulesScreenViewModelTests
     public void TheTestPanelUsesUnsavedEditsAndBankScoping()
     {
         var vm = _fixture.BuildSubject();
-        vm.Rules[1].SimpleBank = "Discover";
+        AddLeaf(vm.Rules[1], "bank", "is", "Discover");
         vm.TestDescription = "QT 1";
         vm.TestAmount = "40";
 
@@ -661,7 +649,7 @@ public class RulesScreenViewModelTests
     public void TheTestPanelAsksYouToFixErrorsFirst()
     {
         var vm = _fixture.BuildSubject();
-        vm.Rules[1].SimpleDescription = "QT(";
+        Leaf(vm.Rules[1]).Value = "QT(";
 
         vm.TestDescription = "QT";
 

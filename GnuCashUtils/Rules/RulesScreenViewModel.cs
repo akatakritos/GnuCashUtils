@@ -243,7 +243,7 @@ public partial class RulesScreenViewModel : ViewModelBase, IActivatableViewModel
     public void StartFromDraft(RuleDraft draft)
     {
         var item = new RuleItemViewModel { Name = UniqueName(Truncate(draft.Description.Trim(), 40)) };
-        item.SimpleDescription = draft.Description;
+        item.SetWhen(new DescriptionCondition(draft.Description));
         var action = new RuleActionItemViewModel { Kind = "set_account", Text = draft.Account ?? "" };
         item.Actions.Add(action);
         Rules.Add(item);
@@ -328,9 +328,14 @@ public partial class RulesScreenViewModel : ViewModelBase, IActivatableViewModel
         _revalidating = true;
         try
         {
-            var built = Rules.Select(item => (Item: item, Build: item.Build())).ToList();
+            var banks = BankNames;
+            var built = Rules.Select(item =>
+            {
+                item.KnownBanks = banks;
+                return (Item: item, Build: item.Build());
+            }).ToList();
             var rules = built.Where(b => b.Build.Rule is not null).Select(b => b.Build.Rule!).ToList();
-            var validation = RuleValidator.Validate(rules, BankNames);
+            var validation = RuleValidator.Validate(rules, banks);
 
             foreach (var (item, build) in built)
             {

@@ -17,10 +17,10 @@ Form-based editor for the rules defined by the rules engine ticket (`when`/`then
 - Reorder (drag or move up/down). Order = priority, so this is the most important interaction.
 - Add, edit, duplicate, delete rule.
 - Edit form: name, note, enabled, stop; `then` as a reorderable list of actions with a small form per action type (account picker reusing the one from the Categorization screen, text boxes for description/memo, tag entry, ignore toggle).
-- Conditions (v1): edit `when` as YAML text in a small code box with live validation, plus a read-only rendered summary. Common case (description regex + amount + bank) also gets simple fields that write the implicit-`all` shorthand. Nested all/any/not is handled in the follow-up ticket.
+- Conditions: edited as a visual tree (see the condition tree ticket), plus a read-only rendered summary. No YAML text editing.
 - Inline validation: bad regex, unknown bank, missing action, etc., using the same messages `IRulesService` produces.
 - Save writes rules.yml through a MediatR command (`SaveRules` + handler in one file, like `SavePrices`). Atomic write (temp file + rename). Never touches config.yml.
-- External edits: `IRulesService` already watches the file. If it changes while the editor has unsaved edits, prompt reload/keep.
+- No external-edit handling: the app owns the file. The editor loads it on open (and via Reload); the categorizer picks up saved changes on its next run.
 
 ## Test-a-rule helpers (this is what makes it worth building)
 - Test panel: enter description + amount (+ bank), see the evaluation trace: which rules fired, which were skipped and why, and the final result (account, description, memo, tags, ignore).

@@ -13,6 +13,17 @@ public static class RuleTestHelpers
         return parsed.Rules.ToList();
     }
 
+    /// <summary>Parses a single condition's YAML (the contents of a rule's `when`).</summary>
+    public static Condition Cond(string conditionYaml)
+    {
+        var indented = string.Join("\n", conditionYaml.TrimEnd().Split('\n').Select(l => "    " + l));
+        return ParseRules($"rules:\n- name: r\n  when:\n{indented}\n  then:\n  - type: ignore\n")[0].When;
+    }
+
+    /// <summary>A condition as YAML, for comparing round trips.</summary>
+    public static string CondYaml(Condition condition) =>
+        RuleYaml.Serialize([new Rule("r", condition, [new IgnoreAction(true)])]);
+
     public static CompiledRules Compile(string yaml) => CompiledRules.Compile(ParseRules(yaml));
 
     /// <summary>A complete, order-sensitive text rendering of a rule for structural comparison.</summary>

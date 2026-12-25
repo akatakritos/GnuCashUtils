@@ -1,6 +1,6 @@
 ---
 id: Gnu-skmz
-status: open
+status: closed
 deps: [Gnu-aotr]
 links: []
 created: 2026-12-25T04:48:49Z
@@ -10,11 +10,10 @@ assignee: Matt Burke
 ---
 # Rules editor: visual condition tree
 
-Replace the YAML-text condition box in the rules editor with a visual condition tree editor. Depends on the rules editor UI ticket.
+The rules editor edits the `when` condition only as a visual tree (no YAML text box; the file is app-written). Depends on the rules editor UI ticket.
 
 - Tree of condition rows: each leaf is field + operator + value (description/amount/bank, operators from the engine's vocabulary); groups are all/any/not with add-condition and add-group buttons, indent to show nesting.
-- Collapses back to the implicit-`all` shorthand when the tree is a flat AND, so saved YAML stays as terse as hand-written.
+- The root is an implicit all. One row per leaf (each amount comparison is its own condition type).
 - Per-leaf validation (bad regex, bad number) inline.
-- Keep a "view as YAML" toggle for power users.
 - Tests: ViewModel tests for building/editing/removing nodes and round-trip to the condition model; headless screenshot of a nested example.
 

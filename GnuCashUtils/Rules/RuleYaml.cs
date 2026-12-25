@@ -50,28 +50,6 @@ public static class RuleYaml
     /// <summary>The action types a rule's <c>then</c> list accepts, in display order.</summary>
     public static IReadOnlyList<string> ActionKeys { get; } = ["set_account", "set_description", "set_memo", "add_tag", "ignore"];
 
-    /// <summary>Parses the YAML of a single <c>when</c> block. Blank text means no conditions yet. Never throws.</summary>
-    public static (Condition? Condition, IReadOnlyList<string> Errors) ParseCondition(string yaml)
-    {
-        if (string.IsNullOrWhiteSpace(yaml)) return (new AllCondition([]), []);
-        try
-        {
-            var dto = Deserializer.Deserialize<ConditionDto?>(new StringReader(yaml));
-            return dto is null ? (new AllCondition([]), []) : (ToCondition(dto), []);
-        }
-        catch (RuleFormatException ex)
-        {
-            return (null, [ex.Message]);
-        }
-        catch (YamlException ex)
-        {
-            return (null, [$"Malformed YAML: {ex.InnerException?.Message ?? ex.Message}"]);
-        }
-    }
-
-    /// <summary>The YAML for a single condition.</summary>
-    public static string SerializeCondition(Condition condition) => Serializer.Serialize(ToDto(condition));
-
     public static string Serialize(IEnumerable<Rule> rules) =>
         Serializer.Serialize(new RulesFileDto { Rules = rules.Select(ToDto).ToList() });
 

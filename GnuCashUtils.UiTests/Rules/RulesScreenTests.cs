@@ -134,62 +134,85 @@ public class RulesScreenTests(ITestOutputHelper output)
         opacities.Should().Equal(1.0, 1.0, 1.0, 0.5);
     }
 
+    private static IEnumerable<T> InTree<T>(RulesScreen screen) where T : Control =>
+        screen.Find<ItemsControl>("WhenTree").GetLogicalDescendants().OfType<T>();
+
+    private static void WaitForRule(RulesScreen screen, string name) =>
+        UiTestHelpers.PumpUntil(() => screen.Find<TextBox>("NameBox").Text == name);
+
     [AvaloniaFact]
-    public void SelectingARuleShowsItInTheEditForm()
+    public void SelectingARuleShowsItsConditionAsATreeAndItsActions()
     {
         var (_, screen, vm) = BuildScreen();
-        UiTestHelpers.PumpUntil(() => screen.Find<TextBox>("NameBox").Text == "gas snack");
+        WaitForRule(screen, "gas snack");
+        UiTestHelpers.PumpUntil(() => InTree<TextBox>(screen).Any());
 
-        screen.Find<TextBox>("SimpleDescriptionBox").Text.Should().Be("QT|casey");
-        screen.Find<TextBox>("SimpleAmountLtBox").Text.Should().Be("10");
+        InTree<TextBox>(screen).Select(t => t.Text).Where(t => !string.IsNullOrEmpty(t)).Should().Equal("QT|casey", "10");
         screen.Find<ItemsControl>("ActionsList").GetLogicalDescendants().OfType<AutoCompleteBox>()
             .Should().Contain(a => a.IsVisible && a.Text == "Expenses:Dining:Quick Service");
 
         vm.SelectedRule = vm.Rules[1];
-        UiTestHelpers.PumpUntil(() => screen.Find<TextBox>("NameBox").Text == "QuikTrip gas");
+        WaitForRule(screen, "QuikTrip gas");
+        UiTestHelpers.PumpUntil(() => InTree<ComboBox>(screen).Any(c => c.Name == "GroupKind"));
 
-        screen.Find<TextBox>("WhenYamlBox").Text.Should().Contain("type: not");
+        InTree<ComboBox>(screen).Single(c => c.Name == "GroupKind").SelectedItem.Should().Be("not");
         screen.Find<ItemsControl>("ActionsList").GetLogicalDescendants().OfType<ComboBox>().Select(c => c.SelectedItem)
             .Should().Equal("set_account", "set_description", "add_tag");
         screen.Find<TextBlock>("WhenSummaryText").Text.Should().Contain("NOT description ~ /QT GRILL/");
     }
 
     [AvaloniaFact]
-    public void NestedConditionsDisableTheSimpleFields()
+    public void ANestedConditionIsShownIndentedWithGroupsInTheScreenshot()
     {
         var (window, screen, vm) = BuildScreen();
-        vm.SelectedRule = vm.Rules[1];
-        UiTestHelpers.PumpUntil(() => screen.Find<TextBox>("NameBox").Text == "QuikTrip gas");
+        WaitForRule(screen, "gas snack");
 
-        screen.Find<TextBox>("SimpleDescriptionBox").IsEffectivelyEnabled.Should().BeFalse();
+        vm.SelectedRule!.SetWhen(new AllCondition([
+            new BankCondition(["Discover"]),
+            new DescriptionCondition("^Amazon$"),
+            new AnyCondition([new AmountGreaterThan(100m), new DescriptionCondition("PRIME"), new NotCondition(new DescriptionCondition("GIFT CARD"))]),
+        ]));
+        UiTestHelpers.PumpUntil(() => InTree<ComboBox>(screen).Count(c => c.Name == "GroupKind") == 2);
+        Screenshot(window, "rules-6-condition-tree-nested");
 
-        vm.SelectedRule = vm.Rules[0];
-        UiTestHelpers.PumpUntil(() => screen.Find<TextBox>("NameBox").Text == "gas snack");
-        screen.Find<TextBox>("SimpleDescriptionBox").IsEffectivelyEnabled.Should().BeTrue();
+        InTree<ComboBox>(screen).Where(c => c.Name == "GroupKind").Select(c => c.SelectedItem).Should().Equal("any", "not");
+        InTree<TextBox>(screen).Select(t => t.Text).Where(t => !string.IsNullOrEmpty(t))
+            .Should().Equal("Discover", "^Amazon$", "100", "PRIME", "GIFT CARD");
+        screen.Find<TextBlock>("WhenSummaryText").Text.Should()
+            .Contain("bank = Discover AND description ~ /^Amazon$/ AND (amount > 100 OR description ~ /PRIME/ OR NOT description ~ /GIFT CARD/)");
     }
 
     [AvaloniaFact]
-    public void ValidationErrorsAreShownInlineAndDisableSave()
+    public void AddingAConditionAndPickingAFieldUsesTheOperatorsForThatField()
     {
         var (window, screen, vm) = BuildScreen();
-        var grid = screen.Find<DataGrid>("RulesGrid");
-        UiTestHelpers.PumpUntil(() => grid.VisibleRows().Count() == 4);
+        WaitForRule(screen, "gas snack");
+        var rule = vm.SelectedRule!;
 
-        screen.Find<TextBox>("SimpleDescriptionBox").Text = "QT(";
-        UiTestHelpers.PumpUntil(() => vm.HasErrors);
-        Screenshot(window, "rules-2-validation-error");
+        screen.Find<Button>("AddConditionButton").Command!.Execute(null);
+        UiTestHelpers.PumpUntil(() => rule.Tree.Children.Count == 3);
+        UiTestHelpers.PumpUntil(() => InTree<ComboBox>(screen).Count(c => c.Name == "LeafField") == 3);
 
-        var problems = screen.Find<TextBlock>("ProblemsText");
-        problems.IsVisible.Should().BeTrue();
-        problems.Text.Should().Contain("not a valid regex");
-        screen.Find<Button>("SaveButton").IsEffectivelyEnabled.Should().BeFalse();
-        screen.Find<TextBlock>("DirtyText").IsVisible.Should().BeTrue();
-        // the grid flags the broken row
-        grid.VisibleRows().First().GetVisualDescendants().OfType<TextBlock>().Should().Contain(t => t.Text == "⛔" && t.IsVisible);
+        var newField = InTree<ComboBox>(screen).Where(c => c.Name == "LeafField").Last();
+        newField.SelectedItem = "amount";
+        UiTestHelpers.Pump();
+        var leaf = (LeafNodeViewModel)rule.Tree.Children[2];
+        leaf.Field.Should().Be("amount");
+        leaf.Operator.Should().Be("lt", "switching to amount picks its first operator");
+        var operatorBox = InTree<ComboBox>(screen).Where(c => c.Name == "LeafOperator").Last();
+        UiTestHelpers.PumpUntil(() => operatorBox.SelectedValue is "lt");
+        operatorBox.ItemCount.Should().Be(6);
 
-        screen.Find<TextBox>("SimpleDescriptionBox").Text = "QT|casey";
-        UiTestHelpers.PumpUntil(() => !vm.HasErrors);
-        problems.IsVisible.Should().BeFalse();
+        operatorBox.SelectedValue = "between";
+        UiTestHelpers.PumpUntil(() => leaf.Operator == "between");
+        UiTestHelpers.PumpUntil(() => InTree<TextBox>(screen).Count(t => t.Name == "LeafValue2" && t.IsVisible) == 1);
+
+        InTree<TextBox>(screen).Where(t => t.Name == "LeafValue").Last().Text = "1";
+        InTree<TextBox>(screen).Where(t => t.Name == "LeafValue2").Last().Text = "9";
+        UiTestHelpers.PumpUntil(() => rule.WhenSummary.Contains("between"));
+
+        rule.WhenSummary.Should().Contain("amount < 10").And.Contain("amount between 1 and 9");
+        Screenshot(window, "rules-7-condition-tree-added-row");
     }
 
     [AvaloniaFact]

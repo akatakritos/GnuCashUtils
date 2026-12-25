@@ -129,29 +129,4 @@ public class RuleSummaryTests
     [Fact]
     public void EmptyConditionsReadAsNoConditions()
         => RuleSummary.Describe(new AllCondition([])).Should().Be("(no conditions)");
-
-    [Fact]
-    public void ConditionYamlRoundTripsAndBlankMeansNoConditions()
-    {
-        var (condition, errors) = RuleYaml.ParseCondition("type: all\nconditions:\n- type: description\n  pattern: QT\n- type: amount_lt\n  value: 10\n");
-        errors.Should().BeEmpty();
-        Dump(condition!).Should().Be("all[desc(QT),amount_lt(10)]");
-        RuleYaml.SerializeCondition(condition!).Should().Be("type: all\nconditions:\n- type: description\n  pattern: QT\n- type: amount_lt\n  value: 10\n");
-
-        RuleYaml.ParseCondition("").Condition.Should().BeOfType<AllCondition>().Which.Conditions.Should().BeEmpty();
-        RuleYaml.ParseCondition("  \n").Errors.Should().BeEmpty();
-    }
-
-    [Theory]
-    [InlineData("description: [unclosed", "Malformed YAML")]
-    [InlineData("type: merchant", "unknown condition type 'merchant'")]
-    [InlineData("type: amount\nlt: lots", "Malformed YAML")]
-    [InlineData("- just\n- a list", "Malformed YAML")]
-    public void BadConditionYamlGivesMessagesNotExceptions(string yaml, string expected)
-    {
-        var (condition, errors) = RuleYaml.ParseCondition(yaml);
-
-        condition.Should().BeNull();
-        errors.Should().Contain(e => e.Contains(expected));
-    }
 }
