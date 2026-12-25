@@ -7,6 +7,7 @@ using AwesomeAssertions;
 using DynamicData;
 using GnuCashUtils.Categorization;
 using GnuCashUtils.Core;
+using GnuCashUtils.Rules;
 using MediatR;
 using NSubstitute;
 
@@ -37,7 +38,7 @@ public class CategorizationScreenTests(ITestOutputHelper output)
     private readonly IAccountStore _accountStore = Substitute.For<IAccountStore>();
     private readonly IClassifierBuilder _classifierBuilder = Substitute.For<IClassifierBuilder>();
 
-    private (Window Window, CategorizationScreen Screen, CategorizationScreenViewModel Vm) BuildScreen()
+    private (Window Window, CategorizationScreen Screen, CategorizationScreenViewModel Vm) BuildScreen(string? rulesYaml = null)
     {
         _configService.CurrentConfig.Returns(new AppConfig { Banks = [Bank], Database = "" });
 
@@ -65,7 +66,10 @@ public class CategorizationScreenTests(ITestOutputHelper output)
                 new(new DateOnly(2024, 1, 20), "Mystery Vendor", -12m),
             }));
 
-        var vm = new CategorizationScreenViewModel(_mediator, _configService, _accountStore, _classifierBuilder);
+        var rulesService = Substitute.For<IRulesService>();
+        var parsedRules = RuleYaml.Parse(rulesYaml ?? "");
+        rulesService.CurrentRules.Returns(new LoadedRules(parsedRules.Rules, CompiledRules.Compile(parsedRules.Rules), parsedRules.Problems));
+        var vm = new CategorizationScreenViewModel(_mediator, _configService, _accountStore, _classifierBuilder, rulesService);
         var screen = new CategorizationScreen { ViewModel = vm };
         var window = UiTestHelpers.ShowInWindow(screen);
         // Accounts arrive through ObserveOn(MainThreadScheduler), i.e. a later dispatcher tick
@@ -97,6 +101,36 @@ public class CategorizationScreenTests(ITestOutputHelper output)
         vm.InvalidCount.Should().Be(1);
         screen.GetLogicalDescendants().OfType<TextBlock>()
             .Should().Contain(t => t.Text == "1 transactions to categorize");
+    }
+
+    [AvaloniaFact]
+    public void RuleIgnoredRowsAreMarkedAndDoNotCountAsNeedingCategorization()
+    {
+        var (window, screen, vm) = BuildScreen("""
+            rules:
+              - name: skip mystery
+                when: { description: Mystery }
+                then:
+                  - ignore: true
+              - name: tidy groceries
+                when: { description: Grocery }
+                stop: false
+                then:
+                  - set_description: Grocery Store (tidied)
+            """);
+
+        var load = vm.LoadCsv("/downloads/sample.csv");
+        UiTestHelpers.PumpUntil(() => load.IsCompleted);
+        load.IsCompletedSuccessfully.Should().BeTrue();
+
+        var grid = screen.Find<DataGrid>("CsvDataGrid");
+        UiTestHelpers.PumpUntil(() => grid.VisibleRows().Count() == 3);
+        Screenshot(window, "categorization-rules-ignored-row");
+
+        var rows = grid.VisibleRows().Select(r => string.Join(" | ", r.CellTexts().Where(t => t != ""))).ToList();
+        rows.Should().Contain(r => r.Contains("🚫") && r.Contains("Mystery Vendor"));
+        rows.Should().Contain(r => r.Contains("Grocery Store (tidied)"));
+        vm.InvalidCount.Should().Be(0, "the ignored row needs no account, so nothing is left to categorize");
     }
 
     [AvaloniaFact]

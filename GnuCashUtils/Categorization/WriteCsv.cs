@@ -64,9 +64,11 @@ public class WriteCsvHandler : IRequestHandler<WriteCsv>
             throw new Exception($"Could not find an account named '{request.Bank.Account}'");
 
 
-        foreach (var row in request.Transactions.OrderBy(r => r.CsvIndex))
+        foreach (var row in request.Transactions.Where(r => !r.IsIgnored).OrderBy(r => r.CsvIndex))
         {
             Debug.Assert(row.SelectedAccount is not null);
+            var notes = Tag.ApplyTags(null, row.Tags);
+            var memo = row.Memo ?? "";
 
             var transactionId = Guid.NewGuid().ToString("N");
             var bankAmount = request.Bank.SignConvention == SignConvention.Debit ? row.Amount : -row.Amount;
@@ -76,11 +78,11 @@ public class WriteCsvHandler : IRequestHandler<WriteCsv>
             csv.WriteField(transactionId);
             csv.WriteField("");
             csv.WriteField(row.Description);
-            csv.WriteField("");
+            csv.WriteField(notes);
             csv.WriteField("CURRENCY::USD");
             csv.WriteField("");
             csv.WriteField("");
-            csv.WriteField("");
+            csv.WriteField(memo);
             csv.WriteField(bankAccount.FullName);
             csv.WriteField(bankAccount.Name);
             csv.WriteField(bankAmount.ToString("$#,##0.00;-$#,##0.00"));
@@ -98,11 +100,11 @@ public class WriteCsvHandler : IRequestHandler<WriteCsv>
             csv.WriteField(transactionId);
             csv.WriteField("");
             csv.WriteField(row.Description);
-            csv.WriteField("");
+            csv.WriteField(notes);
             csv.WriteField("CURRENCY::USD");
             csv.WriteField("");
             csv.WriteField("");
-            csv.WriteField("");
+            csv.WriteField(memo);
             csv.WriteField(row.SelectedAccount.FullName);
             csv.WriteField(row.SelectedAccount.Name);
             csv.WriteField(transferAmount.ToString("$#,##0.00;-$#,##0.00"));
@@ -115,6 +117,6 @@ public class WriteCsvHandler : IRequestHandler<WriteCsv>
             await csv.EndRecordAsync(cancellationToken);
         }
 
-        _log.Information("Saved {TransactionCount} transactions to {OutputPath}", request.Transactions.Count, request.OutputPath);
+        _log.Information("Saved {TransactionCount} transactions to {OutputPath}", request.Transactions.Count(r => !r.IsIgnored), request.OutputPath);
     }
 }

@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using DynamicData;
 using GnuCashUtils.Core;
+using GnuCashUtils.Rules;
 using MediatR;
 using ReactiveUI.Primitives.Reactive.Disposables;
 using ReactiveUI;
@@ -31,6 +32,7 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
     private readonly IMediator _mediator;
     private readonly IConfigService _configService;
     private readonly IClassifierBuilder _classifierBuilder;
+    private readonly IRulesService _rulesService;
 
     private BankConfig? _currentBankConfig;
 
@@ -53,13 +55,14 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
 
 
     public CategorizationScreenViewModel(IMediator? mediator = null, IConfigService? configService = null,
-        IAccountStore? store = null, IClassifierBuilder? classifierBuilder = null)
+        IAccountStore? store = null, IClassifierBuilder? classifierBuilder = null, IRulesService? rulesService = null)
     {
         CsvFilePath = "";
         StatusMessage = "";
         _configService = configService ?? Locator.Current.GetRequiredService<IConfigService>();
         _mediator = mediator ?? Locator.Current.GetRequiredService<IMediator>();
         _classifierBuilder = classifierBuilder ?? Locator.Current.GetRequiredService<IClassifierBuilder>()!;
+        _rulesService = rulesService ?? Locator.Current.GetRequiredService<IRulesService>();
         store ??= Locator.Current.GetRequiredService<IAccountStore>();
 
         _accountsHelper = store.Accounts
@@ -124,7 +127,8 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
         var ext = Path.GetExtension(CsvFilePath);
         var outputPath = Path.Combine(dir, $"{nameWithoutExt}-categorized{ext}");
 
-        await _mediator.Send(new WriteCsv(outputPath, _currentBankConfig, _source.Items.ToList()));
+        // Ignored rows (rule action `ignore`) are not saved
+        await _mediator.Send(new WriteCsv(outputPath, _currentBankConfig, _source.Items.Where(r => !r.IsIgnored).ToList()));
         StatusMessage = $"Saved to {outputPath}";
     }
 
@@ -142,16 +146,8 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
         var account = Accounts.FirstOrDefault(a => a.FullName == bankConfig.Account);
         if (account is null) throw new InvalidOperationException($"Account '{bankConfig.Account}' not found.");
 
-        var unknownRules = _configService.CurrentConfig.Rules
-            .Where(r => Accounts.All(a => a.FullName != r.Category))
-            .ToList();
-        if (unknownRules.Count > 0)
-        {
-            var details = string.Join("\n", unknownRules.Select(r => $"  - '{r.Name}' → '{r.Category}'"));
-            _log.Warning("Rule(s) reference accounts not found in the chart of accounts:\n{Details}", details);
-            await ShowError.Handle(
-                $"{unknownRules.Count} rule(s) in config.yml reference accounts not found in the chart of accounts:\n{details}");
-        }
+        var loadedRules = _rulesService.CurrentRules;
+        await ReportRuleProblems(loadedRules);
 
         NaiveBayesianClassifier classifier;
         using (_log.TimeOperation("Train classifier"))
@@ -170,30 +166,70 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
             updater.Clear();
             for (var i = 0; i < rows.Count; i++)
             {
-                var rowVm = new CategorizationRowViewModel(rows[i].Date, rows[i].Description, rows[i].Amount, i);
+                var csvRow = rows[i];
+                var result = loadedRules.Compiled.Evaluate(csvRow.Description, RuleAmount(csvRow.Amount, bankConfig), bankConfig.Name);
 
-                var rule = ClassificationRuleMatcher.Match(_configService.CurrentConfig.Rules, rowVm.Description, rowVm.Amount);
-                if (rule is not null)
+                var rowVm = new CategorizationRowViewModel(csvRow.Date, result.Description, csvRow.Amount, i);
+                rowVm.SetFromRules(result.Memo, result.Tags.Select(Tag.FromInput).OfType<Tag>(), result.Ignore);
+
+                if (result.Account is not null)
                 {
-                    var ruleAccount = Accounts.FirstOrDefault(a => a.FullName == rule.Category);
+                    var ruleAccount = Accounts.FirstOrDefault(a => a.FullName == result.Account);
                     var ruleLabel = ruleAccount is null
-                        ? $"Rule '{rule.Name}' matched but account '{rule.Category}' was not found"
-                        : $"Rule: {rule.Name}";
+                        ? $"{result.RuleLabel} matched but account '{result.Account}' was not found"
+                        : result.RuleLabel;
                     rowVm.SetFromClassifier(ruleAccount, 1.0, ruleLabel);
-                    updater.AddOrUpdate(rowVm);
-                    continue;
+                }
+                else if (result.Ignore)
+                {
+                    rowVm.SetFromClassifier(null, 1.0, $"{result.RuleLabel} (ignored)");
+                }
+                else
+                {
+                    // No rule picked an account (or none matched): the classifier fills in
+                    var prediction = classifier.Predict(rowVm.Description, rowVm.Amount);
+                    var predictedAccount = prediction.Confidence >= 0.5
+                        ? Accounts.FirstOrDefault(a => a.FullName == prediction.Label)
+                        : null;
+                    var ignoredLabel = prediction.Confidence < 0.5 ? prediction.Label : null;
+                    rowVm.SetFromClassifier(predictedAccount, prediction.Confidence, ignoredLabel);
                 }
 
-                var prediction = classifier.Predict(rowVm.Description, rowVm.Amount);
-                var predictedAccount = prediction.Confidence >= 0.5
-                    ? Accounts.FirstOrDefault(a => a.FullName == prediction.Label)
-                    : null;
-                var ignoredLabel = prediction.Confidence < 0.5 ? prediction.Label : null;
-                rowVm.SetFromClassifier(predictedAccount, prediction.Confidence, ignoredLabel);
                 updater.AddOrUpdate(rowVm);
             }
         });
         _log.Information("Loaded {Count} rows from {FilePath}", rows.Count, filePath);
+    }
+
+    /// <summary>
+    /// The amount as rules see it: positive is money spent, negative is money received, whichever way this bank's CSV
+    /// reports it. A "debit" bank reports money received as positive, so it is flipped.
+    /// </summary>
+    public static decimal RuleAmount(decimal csvAmount, BankConfig bank) =>
+        bank.SignConvention == SignConvention.Debit ? -csvAmount : csvAmount;
+
+    private async Task ReportRuleProblems(LoadedRules loaded)
+    {
+        var unknownAccounts = loaded.Rules
+            .SelectMany(r => r.Then.OfType<SetAccountAction>().Select(a => (Rule: r.Name, a.Account)))
+            .Where(x => Accounts.All(a => a.FullName != x.Account))
+            .ToList();
+        var messages = new List<string>();
+        if (loaded.Problems.Count > 0)
+        {
+            var suffix = loaded.HasErrors ? " The last valid rules are in use." : "";
+            messages.Add($"rules.yml has {loaded.Problems.Count} problem(s):\n"
+                         + string.Join("\n", loaded.Problems.Select(p => $"  - {p}")) + suffix);
+        }
+
+        if (unknownAccounts.Count > 0)
+        {
+            var details = string.Join("\n", unknownAccounts.Select(r => $"  - '{r.Rule}' → '{r.Account}'"));
+            _log.Warning("Rule(s) reference accounts not found in the chart of accounts:\n{Details}", details);
+            messages.Add($"{unknownAccounts.Count} rule action(s) in rules.yml reference accounts not found in the chart of accounts:\n{details}");
+        }
+
+        foreach (var message in messages) await ShowError.Handle(message);
     }
 
     public ViewModelActivator Activator { get; } = new();
@@ -205,6 +241,7 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
         _mediator = null!;
         _configService = null!;
         _classifierBuilder = null!;
+        _rulesService = null!;
 
         CsvFilePath = "/Users/demo/Downloads/Discover-2026-01.csv";
         StatusMessage = "";

@@ -81,4 +81,28 @@ public class WriteCsvTests : IDisposable
         lines[1].Should().Contain("\"First\"");
         lines[3].Should().Contain("\"Second\"");
     }
+
+    [Fact]
+    public async Task ItLeavesIgnoredRowsOut()
+    {
+        var kept = new CategorizationRowViewModel(new DateOnly(2024, 3, 5), "Keep", 1m, csvIndex: 0) { SelectedAccount = Groceries };
+        var ignored = new CategorizationRowViewModel(new DateOnly(2024, 3, 6), "Skip", 2m, csvIndex: 1) { IsIgnored = true };
+
+        var lines = await Write(kept, ignored);
+
+        lines.Should().HaveCount(3);
+        string.Join("\n", lines).Should().NotContain("Skip");
+    }
+
+    [Fact]
+    public async Task ItWritesRuleMemoAndTagsToBothSplits()
+    {
+        var row = new CategorizationRowViewModel(new DateOnly(2024, 3, 5), "Gas", -20m) { SelectedAccount = Groceries };
+        row.SetFromRules("fill up", [new Tag("car"), new Tag("trip", "ks")], ignored: false);
+
+        var lines = await Write(row);
+
+        foreach (var line in lines.Skip(1))
+            line.Should().Contain("\"Gas\",\"#[car] #[trip=ks]\",\"CURRENCY::USD\",\"\",\"\",\"fill up\",");
+    }
 }

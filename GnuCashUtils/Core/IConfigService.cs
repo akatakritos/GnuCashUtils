@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
+using Serilog;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
@@ -67,7 +68,10 @@ public class ConfigService : IConfigService, IDisposable
         var deserializer = new DeserializerBuilder()
             .WithNamingConvention(UnderscoredNamingConvention.Instance)
             .Build();
-        return deserializer.Deserialize<AppConfig>(yaml);
+        var config = deserializer.Deserialize<AppConfig>(yaml);
+        if (config?.LegacyRules is not null)
+            Log.Warning("{Path} still has a 'rules:' key. Rules now live in rules.yml next to it, and this key is ignored", path);
+        return config!;
     }
 
     public void Dispose()

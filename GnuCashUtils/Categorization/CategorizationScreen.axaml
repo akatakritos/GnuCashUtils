@@ -42,6 +42,7 @@
                 </Style>
                 <Style Selector="DataGridCell" x:DataType="categorization:CategorizationRowViewModel">
                     <Setter Property="Background" Value="{Binding IsValid, Converter={x:Static categorization:ValidToRowBrushConverter.Instance}}" />
+                    <Setter Property="Opacity" Value="{Binding IsIgnored, Converter={x:Static categorization:IgnoredToOpacityConverter.Instance}}" />
                 </Style>
             </DataGrid.Styles>
             <DataGrid.Columns>

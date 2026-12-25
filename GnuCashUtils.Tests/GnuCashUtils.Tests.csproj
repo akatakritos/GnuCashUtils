@@ -33,6 +33,7 @@
 
     <ItemGroup>
         <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="../GnuCashUtils/rules.yml.example" Link="Fixtures/rules.yml.example" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>

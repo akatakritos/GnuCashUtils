@@ -6,6 +6,7 @@ using AwesomeAssertions;
 using DynamicData;
 using GnuCashUtils.Categorization;
 using GnuCashUtils.Core;
+using GnuCashUtils.Rules;
 using MediatR;
 using NSubstitute;
 using ReactiveUI;
@@ -23,6 +24,9 @@ public class CategorizationScreenViewModelTests
         public IConfigService MockConfigService = Substitute.For<IConfigService>();
         public IAccountStore MockAccountStore = Substitute.For<IAccountStore>();
         public IClassifierBuilder MockClassifierBuilder = Substitute.For<IClassifierBuilder>();
+        public IRulesService MockRulesService = Substitute.For<IRulesService>();
+
+        private LoadedRules _loadedRules = LoadedRules.None;
 
         private List<CsvRow> _transactions = SampleRows;
 
@@ -44,6 +48,21 @@ public class CategorizationScreenViewModelTests
             return this;
         }
 
+        /// <summary>Rules for this test, written as rules.yml content.</summary>
+        public Fixture WithRules(string yaml)
+        {
+            var parsed = RuleYaml.Parse(yaml);
+            parsed.HasErrors.Should().BeFalse(string.Join("; ", parsed.Problems));
+            _loadedRules = new LoadedRules(parsed.Rules, CompiledRules.Compile(parsed.Rules), parsed.Problems);
+            return this;
+        }
+
+        public Fixture WithLoadedRules(LoadedRules rules)
+        {
+            _loadedRules = rules;
+            return this;
+        }
+
         public Fixture WithNoBanks()
         {
             AppConfig.Banks.Clear();
@@ -58,6 +77,7 @@ public class CategorizationScreenViewModelTests
                 .Returns(Task.FromResult(_transactions));
 
             MockConfigService.CurrentConfig.Returns(AppConfig);
+            MockRulesService.CurrentRules.Returns(_ => _loadedRules);
 
             Accounts.AddOrUpdate(SampleAccounts);
             MockAccountStore.Accounts.Returns(Accounts);
@@ -69,7 +89,7 @@ public class CategorizationScreenViewModelTests
                 .Returns(Task.FromResult(BuildClassifier()));
 
             var vm = new CategorizationScreenViewModel(MockMediator, MockConfigService, MockAccountStore,
-                MockClassifierBuilder);
+                MockClassifierBuilder, MockRulesService);
             vm.ShowError.RegisterHandler(ctx => ctx.SetOutput(Unit.Default));
             vm.Activator.Activate();
             return vm;
@@ -218,13 +238,13 @@ public class CategorizationScreenViewModelTests
     [Fact]
     public async Task ARuleMatchOverridesTheClassifierPrediction()
     {
-        _fixture.AppConfig.Rules.Add(new ClassificationRule
-        {
-            Name = "Gas Station Override",
-            Description = "Gas Station",
-            Category = "Expenses:Groceries",
-        });
-        var vm = _fixture.BuildSubject();
+        var vm = _fixture.WithRules("""
+            rules:
+              - name: Gas Station Override
+                when: { description: Gas Station }
+                then:
+                  - set_account: Expenses:Groceries
+            """).BuildSubject();
 
         await vm.LoadCsv(Fixtures.File("sample.csv"));
 
@@ -238,13 +258,13 @@ public class CategorizationScreenViewModelTests
     [Fact]
     public async Task ARuleReferencingAnUnknownAccountWarnsAndLeavesTheRowUnassigned()
     {
-        _fixture.AppConfig.Rules.Add(new ClassificationRule
-        {
-            Name = "Typo Rule",
-            Description = "Gas Station",
-            Category = "Expenses:Automobile:Gass",
-        });
-        var vm = _fixture.BuildSubject();
+        var vm = _fixture.WithRules("""
+            rules:
+              - name: Typo Rule
+                when: { description: Gas Station }
+                then:
+                  - set_account: Expenses:Automobile:Gass
+            """).BuildSubject();
 
         string? warning = null;
         vm.ShowError.RegisterHandler(ctx =>
@@ -261,5 +281,125 @@ public class CategorizationScreenViewModelTests
         gasRow.SelectedAccount.Should().BeNull();
         gasRow.IsValid.Should().BeFalse();
         gasRow.IgnoredLabel.Should().Contain("Typo Rule").And.Contain("Expenses:Automobile:Gass");
+    }
+
+    [Fact]
+    public async Task RuleDescriptionAndMemoReachTheRow()
+    {
+        var vm = _fixture.WithRules("""
+            rules:
+              - name: tidy
+                when: { description: ^Grocery }
+                then:
+                  - set_account: Expenses:Groceries
+                  - set_description: Corner Grocer
+                  - set_memo: weekly shop
+                  - add_tag: food
+                  - add_tag: weekly=1
+            """).BuildSubject();
+
+        await vm.LoadCsv(Fixtures.File("sample.csv"));
+
+        var row = vm.Rows[0];
+        row.Description.Should().Be("Corner Grocer");
+        row.Memo.Should().Be("weekly shop");
+        row.Tags.Should().Equal(new Tag("food"), new Tag("weekly", "1"));
+        row.IsManuallyEdited.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ANormalizingRuleThatDoesNotStopLetsTheClassifierCategorizeTheCleanedRow()
+    {
+        var vm = _fixture.WithRules("""
+            rules:
+              - name: clean
+                when: { description: ^Groc }
+                stop: false
+                then:
+                  - set_description: Grocery Store
+            """).BuildSubject();
+        _fixture.Accounts.AddOrUpdate(new Account { Guid = "fuel", FullName = "Expenses:Fuel" });
+
+        await vm.LoadCsv(Fixtures.File("sample.csv"));
+
+        // Description was rewritten by the rule; the classifier then filled in the account from the cleaned text
+        var row = vm.Rows[0];
+        row.Description.Should().Be("Grocery Store");
+        row.SelectedAccount!.FullName.Should().Be("Expenses:Groceries");
+        row.Confidence.Should().BeLessThan(1.0);
+    }
+
+    [Fact]
+    public async Task IgnoredRowsAreMarkedValidAndExcludedFromTheSavedCsv()
+    {
+        var vm = _fixture.WithRules("""
+            rules:
+              - name: skip salary
+                when: { description: Salary }
+                then:
+                  - ignore: true
+            """).BuildSubject();
+        IReadOnlyList<CategorizationRowViewModel>? written = null;
+        _fixture.MockMediator.Send(Arg.Do<WriteCsv>(w => written = w.Transactions), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+        await vm.LoadCsv(Fixtures.File("sample.csv"));
+
+        var salary = vm.Rows.Single(r => r.Description == "Salary");
+        salary.IsIgnored.Should().BeTrue();
+        salary.IsValid.Should().BeTrue();
+        salary.StatusIcon.Should().Be("🚫");
+        // grocery is categorized and salary ignored, so only the gas row still needs attention
+        vm.InvalidCount.Should().Be(1);
+
+        vm.Rows.Single(r => r.Description == "Gas Station").SelectedAccount = _fixture.Accounts.Items.First();
+        vm.InvalidCount.Should().Be(0);
+        await vm.SaveCommand.Execute();
+
+        written.Should().NotBeNull();
+        written!.Select(r => r.Description).Should().Equal("Grocery Store", "Gas Station");
+    }
+
+    [Fact]
+    public async Task RuleAmountsAreNormalizedBySignConvention()
+    {
+        // "debit" banks report money received as positive: a $60 purchase arrives as -60 but a rule sees 60
+        CategorizationScreenViewModel.RuleAmount(-60m, new BankConfig { SignConvention = SignConvention.Debit }).Should().Be(60m);
+        // "credit" banks report purchases as positive, which is already what rules see
+        CategorizationScreenViewModel.RuleAmount(60m, new BankConfig { SignConvention = SignConvention.Credit }).Should().Be(60m);
+
+        var vm = _fixture.WithRules("""
+            rules:
+              - name: big spend
+                when: { amount: { gt: 50 } }
+                then:
+                  - set_account: Expenses:Groceries
+            """).BuildSubject();
+
+        await vm.LoadCsv(Fixtures.File("sample.csv"));
+
+        // sample bank is Debit: -60 (gas) is a 60 spend and matches; 3000 salary (money received) does not
+        vm.Rows.Single(r => r.Description == "Gas Station").Confidence.Should().Be(1.0);
+        vm.Rows.Single(r => r.Description == "Salary").Confidence.Should().BeLessThan(1.0);
+        vm.Rows.Single(r => r.Description == "Grocery Store").IgnoredLabel.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task RulesProblemsAreReportedThroughShowError()
+    {
+        var vm = _fixture.WithLoadedRules(LoadedRules.None with
+        {
+            Problems = [RuleProblem.Error("bad", "description 'x(' is not a valid regex")]
+        }).BuildSubject();
+        var messages = new List<string>();
+        vm.ShowError.RegisterHandler(ctx =>
+        {
+            messages.Add(ctx.Input);
+            ctx.SetOutput(Unit.Default);
+        });
+
+        await vm.LoadCsv(Fixtures.File("sample.csv"));
+
+        messages.Should().ContainSingle().Which.Should().Contain("rules.yml").And.Contain("not a valid regex")
+            .And.Contain("last valid rules");
     }
 }
