@@ -110,12 +110,24 @@ public class RuleValidatorTests
     {
         var warnings = Warnings("""
             rules:
-              - name: all QT
-                when: { description: QT }
-                then: [ { set_account: Expenses:Auto:Gas } ]
-              - name: QT snack
-                when: { description: QT, amount: { lt: 10 } }
-                then: [ { set_account: Expenses:Dining } ]
+            - name: all QT
+              when:
+                type: description
+                pattern: QT
+              then:
+              - type: set_account
+                account: Expenses:Auto:Gas
+            - name: QT snack
+              when:
+                type: all
+                conditions:
+                - type: description
+                  pattern: QT
+                - type: amount
+                  lt: 10
+              then:
+              - type: set_account
+                account: Expenses:Dining
             """);
 
         warnings.Should().ContainSingle().Which.Should().Match<RuleProblem>(p =>
@@ -131,42 +143,54 @@ public class RuleValidatorTests
     {
         Warnings("""
             rules:
-              - name: QuikTrip gas
-                when: { description: "QT|casey" }
-                then: [ { set_account: Expenses:Auto:Gas } ]
-              - name: gas snack
-                when: { description: "QT|casey", amount: { lt: 10 } }
-                then: [ { set_account: Expenses:Dining:Quick Service } ]
+            - name: QuikTrip gas
+              when:
+                type: description
+                pattern: QT|casey
+              then:
+              - type: set_account
+                account: Expenses:Auto:Gas
+            - name: gas snack
+              when:
+                type: all
+                conditions:
+                - type: description
+                  pattern: QT|casey
+                - type: amount
+                  lt: 10
+              then:
+              - type: set_account
+                account: Expenses:Dining:Quick Service
             """).Should().ContainSingle().Which.Rule.Should().Be("gas snack");
     }
 
     [Theory]
-    [InlineData("{ amount: { lt: 100 } }", "{ amount: { lt: 50 } }", true)]
-    [InlineData("{ amount: { lt: 50 } }", "{ amount: { lt: 100 } }", false)]
-    [InlineData("{ amount: { lt: 10 } }", "{ amount: { lte: 10 } }", false)]
-    [InlineData("{ amount: { lte: 10 } }", "{ amount: { lt: 10 } }", true)]
-    [InlineData("{ amount: { gt: 0 } }", "{ amount: { between: [1, 5] } }", true)]
-    [InlineData("{ amount: { between: [0, 10] } }", "{ amount: { eq: 5 } }", true)]
-    [InlineData("{ bank: [Discover, Chase] }", "{ bank: Discover }", true)]
-    [InlineData("{ bank: Discover }", "{ bank: [Discover, Chase] }", false)]
-    [InlineData("{ description: QT }", "{ description: qt }", true)]
-    [InlineData("{ description: QT }", "{ description: QT GRILL }", false)]
-    [InlineData("{ any: [ { description: QT }, { description: CASEY } ] }", "{ description: QT }", true)]
-    [InlineData("{ description: QT }", "{ any: [ { description: QT }, { description: CASEY } ] }", false)]
-    [InlineData("{ description: QT }", "{ description: QT, bank: Discover }", true)]
-    [InlineData("{ description: QT, bank: Discover }", "{ description: QT }", false)]
-    [InlineData("{ description: QT }", "{ all: [ { description: QT }, { not: { description: GRILL } } ] }", true)]
-    [InlineData("{ all: [ { description: QT }, { not: { description: GRILL } } ] }", "{ description: QT }", false)]
+    [InlineData("{ type: amount, lt: 100 }", "{ type: amount, lt: 50 }", true)]
+    [InlineData("{ type: amount, lt: 50 }", "{ type: amount, lt: 100 }", false)]
+    [InlineData("{ type: amount, lt: 10 }", "{ type: amount, lte: 10 }", false)]
+    [InlineData("{ type: amount, lte: 10 }", "{ type: amount, lt: 10 }", true)]
+    [InlineData("{ type: amount, gt: 0 }", "{ type: amount, between: [1, 5] }", true)]
+    [InlineData("{ type: amount, between: [0, 10] }", "{ type: amount, eq: 5 }", true)]
+    [InlineData("{ type: bank, banks: [Discover, Chase] }", "{ type: bank, banks: [Discover] }", true)]
+    [InlineData("{ type: bank, banks: [Discover] }", "{ type: bank, banks: [Discover, Chase] }", false)]
+    [InlineData("{ type: description, pattern: QT }", "{ type: description, pattern: qt }", true)]
+    [InlineData("{ type: description, pattern: QT }", "{ type: description, pattern: QT GRILL }", false)]
+    [InlineData("{ type: any, conditions: [ { type: description, pattern: QT }, { type: description, pattern: CASEY } ] }", "{ type: description, pattern: QT }", true)]
+    [InlineData("{ type: description, pattern: QT }", "{ type: any, conditions: [ { type: description, pattern: QT }, { type: description, pattern: CASEY } ] }", false)]
+    [InlineData("{ type: description, pattern: QT }", "{ type: all, conditions: [ { type: description, pattern: QT }, { type: bank, banks: [Discover] } ] }", true)]
+    [InlineData("{ type: all, conditions: [ { type: description, pattern: QT }, { type: bank, banks: [Discover] } ] }", "{ type: description, pattern: QT }", false)]
+    [InlineData("{ type: description, pattern: QT }", "{ type: all, conditions: [ { type: description, pattern: QT }, { type: not, condition: { type: description, pattern: GRILL } } ] }", true)]
+    [InlineData("{ type: all, conditions: [ { type: description, pattern: QT }, { type: not, condition: { type: description, pattern: GRILL } } ] }", "{ type: description, pattern: QT }", false)]
     public void ShadowingIsConservative(string earlier, string later, bool shadowed)
     {
         var warnings = Warnings($$"""
             rules:
               - name: earlier
                 when: {{earlier}}
-                then: [ { set_account: Expenses:A } ]
+                then: [ { type: set_account, account: Expenses:A } ]
               - name: later
                 when: {{later}}
-                then: [ { set_account: Expenses:B } ]
+                then: [ { type: set_account, account: Expenses:B } ]
             """);
 
         warnings.Any().Should().Be(shadowed);
@@ -177,17 +201,33 @@ public class RuleValidatorTests
     {
         Warnings("""
             rules:
-              - name: normalize
-                when: { description: QT }
-                stop: false
-                then: [ { set_description: QuikTrip } ]
-              - name: off
-                enabled: false
-                when: { description: QT }
-                then: [ { set_account: Expenses:A } ]
-              - name: later
-                when: { description: QT, amount: { lt: 5 } }
-                then: [ { set_account: Expenses:B } ]
+            - name: normalize
+              stop: false
+              when:
+                type: description
+                pattern: QT
+              then:
+              - type: set_description
+                description: QuikTrip
+            - name: off
+              enabled: false
+              when:
+                type: description
+                pattern: QT
+              then:
+              - type: set_account
+                account: Expenses:A
+            - name: later
+              when:
+                type: all
+                conditions:
+                - type: description
+                  pattern: QT
+                - type: amount
+                  lt: 5
+              then:
+              - type: set_account
+                account: Expenses:B
             """).Should().BeEmpty();
     }
 
@@ -196,12 +236,20 @@ public class RuleValidatorTests
     {
         var problems = RuleValidator.Validate(ParseRules("""
             rules:
-              - name: a
-                when: { description: QT }
-                then: [ { set_account: Expenses:A } ]
-              - name: b
-                when: { description: QT }
-                then: [ { set_account: Expenses:B } ]
+            - name: a
+              when:
+                type: description
+                pattern: QT
+              then:
+              - type: set_account
+                account: Expenses:A
+            - name: b
+              when:
+                type: description
+                pattern: QT
+              then:
+              - type: set_account
+                account: Expenses:B
             """), Banks);
 
         problems.Should().ContainSingle().Which.Severity.Should().Be(ProblemSeverity.Warning);

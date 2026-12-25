@@ -240,10 +240,13 @@ public class CategorizationScreenViewModelTests
     {
         var vm = _fixture.WithRules("""
             rules:
-              - name: Gas Station Override
-                when: { description: Gas Station }
-                then:
-                  - set_account: Expenses:Groceries
+            - name: Gas Station Override
+              when:
+                type: description
+                pattern: Gas Station
+              then:
+              - type: set_account
+                account: Expenses:Groceries
             """).BuildSubject();
 
         await vm.LoadCsv(Fixtures.File("sample.csv"));
@@ -260,10 +263,13 @@ public class CategorizationScreenViewModelTests
     {
         var vm = _fixture.WithRules("""
             rules:
-              - name: Typo Rule
-                when: { description: Gas Station }
-                then:
-                  - set_account: Expenses:Automobile:Gass
+            - name: Typo Rule
+              when:
+                type: description
+                pattern: Gas Station
+              then:
+              - type: set_account
+                account: Expenses:Automobile:Gass
             """).BuildSubject();
 
         string? warning = null;
@@ -288,14 +294,21 @@ public class CategorizationScreenViewModelTests
     {
         var vm = _fixture.WithRules("""
             rules:
-              - name: tidy
-                when: { description: ^Grocery }
-                then:
-                  - set_account: Expenses:Groceries
-                  - set_description: Corner Grocer
-                  - set_memo: weekly shop
-                  - add_tag: food
-                  - add_tag: weekly=1
+            - name: tidy
+              when:
+                type: description
+                pattern: ^Grocery
+              then:
+              - type: set_account
+                account: Expenses:Groceries
+              - type: set_description
+                description: Corner Grocer
+              - type: set_memo
+                memo: weekly shop
+              - type: add_tag
+                tag: food
+              - type: add_tag
+                tag: weekly=1
             """).BuildSubject();
 
         await vm.LoadCsv(Fixtures.File("sample.csv"));
@@ -312,11 +325,14 @@ public class CategorizationScreenViewModelTests
     {
         var vm = _fixture.WithRules("""
             rules:
-              - name: clean
-                when: { description: ^Groc }
-                stop: false
-                then:
-                  - set_description: Grocery Store
+            - name: clean
+              stop: false
+              when:
+                type: description
+                pattern: ^Groc
+              then:
+              - type: set_description
+                description: Grocery Store
             """).BuildSubject();
         _fixture.Accounts.AddOrUpdate(new Account { Guid = "fuel", FullName = "Expenses:Fuel" });
 
@@ -334,10 +350,12 @@ public class CategorizationScreenViewModelTests
     {
         var vm = _fixture.WithRules("""
             rules:
-              - name: skip salary
-                when: { description: Salary }
-                then:
-                  - ignore: true
+            - name: skip salary
+              when:
+                type: description
+                pattern: Salary
+              then:
+              - type: ignore
             """).BuildSubject();
         IReadOnlyList<CategorizationRowViewModel>? written = null;
         _fixture.MockMediator.Send(Arg.Do<WriteCsv>(w => written = w.Transactions), Arg.Any<CancellationToken>())
@@ -369,10 +387,13 @@ public class CategorizationScreenViewModelTests
 
         var vm = _fixture.WithRules("""
             rules:
-              - name: big spend
-                when: { amount: { gt: 50 } }
-                then:
-                  - set_account: Expenses:Groceries
+            - name: big spend
+              when:
+                type: amount
+                gt: 50
+              then:
+              - type: set_account
+                account: Expenses:Groceries
             """).BuildSubject();
 
         await vm.LoadCsv(Fixtures.File("sample.csv"));

@@ -7,13 +7,6 @@ public class AppConfig
     public string Database { get; set; } = "";
     public List<BankConfig> Banks { get; set; } = [];
 
-    /// <summary>
-    /// Rules used to live under a <c>rules:</c> key here. They moved to rules.yml; this only exists so a leftover
-    /// key is accepted (and warned about) instead of failing to parse.
-    /// </summary>
-    [YamlDotNet.Serialization.YamlMember(Alias = "rules")]
-    public object? LegacyRules { get; set; }
-
     public ApiConfig Api { get; set; } = new();
 }
 

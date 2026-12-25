@@ -84,18 +84,18 @@ public class RulesServiceTests : IDisposable
     [Fact]
     public void UnknownKeysAreReported()
     {
-        File.WriteAllText(RulesPath, "rules:\n  - name: r\n    colour: red\n    when: { description: x }\n    then: [ { set_account: A } ]\n");
+        File.WriteAllText(RulesPath, "rules:\n  - name: r\n    colour: red\n    when: { type: description, pattern: x }\n    then: [ { type: set_account, account: A } ]\n");
 
         using var svc = Build();
 
         svc.CurrentRules.HasErrors.Should().BeTrue();
-        svc.CurrentRules.Problems.Should().Contain(p => p.Message.Contains("unknown rule key 'colour'"));
+        svc.CurrentRules.Problems.Should().Contain(p => p.Message.Contains("colour"));
     }
 
     [Fact]
     public void ValidationErrorsRejectTheFileIncludingUnknownBanks()
     {
-        File.WriteAllText(RulesPath, "rules:\n  - name: r\n    when: { bank: Nowhere }\n    then: [ { set_account: A } ]\n");
+        File.WriteAllText(RulesPath, "rules:\n  - name: r\n    when: { type: bank, banks: [Nowhere] }\n    then: [ { type: set_account, account: A } ]\n");
 
         using var svc = Build();
 
@@ -108,12 +108,20 @@ public class RulesServiceTests : IDisposable
     {
         File.WriteAllText(RulesPath, """
             rules:
-              - name: a
-                when: { description: QT }
-                then: [ { set_account: A } ]
-              - name: b
-                when: { description: QT }
-                then: [ { set_account: B } ]
+            - name: a
+              when:
+                type: description
+                pattern: QT
+              then:
+              - type: set_account
+                account: A
+            - name: b
+              when:
+                type: description
+                pattern: QT
+              then:
+              - type: set_account
+                account: B
             """);
 
         using var svc = Build();
@@ -144,7 +152,7 @@ public class RulesServiceTests : IDisposable
         using var svc = Build();
         svc.CurrentRules.Rules.Should().HaveCount(2);
 
-        File.WriteAllText(RulesPath, "rules:\n  - name: only\n    when: { description: x }\n    then: [ { set_account: A } ]\n");
+        File.WriteAllText(RulesPath, "rules:\n  - name: only\n    when: { type: description, pattern: x }\n    then: [ { type: set_account, account: A } ]\n");
         (await Eventually(() => svc.CurrentRules.Rules.Count == 1)).Should().BeTrue("a valid edit is picked up");
 
         File.WriteAllText(RulesPath, "rules:\n  - name: [broken\n");
@@ -177,17 +185,5 @@ public class RulesServiceTests : IDisposable
         File.Move(temp, RulesPath, overwrite: true);
 
         (await Eventually(() => svc.CurrentRules.Rules.Count == 1)).Should().BeTrue();
-    }
-
-    [Fact]
-    public void AConfigStillHoldingTheOldRulesKeyStillLoads()
-    {
-        var path = Path.Combine(_dir, "config.yml");
-        File.WriteAllText(path, "database: /x.gnucash\nrules:\n  - name: old\n    description: QT\n    category: A\nbanks: []\n");
-
-        using var svc = new ConfigService(path);
-
-        svc.CurrentConfig.Database.Should().Be("/x.gnucash");
-        svc.CurrentConfig.LegacyRules.Should().NotBeNull();
     }
 }

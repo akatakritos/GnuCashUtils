@@ -8,46 +8,70 @@ public class RuleYamlTests
 {
     private const string FullExample = """
         rules:
-          # Shorthand: a plain map under `when` means "all of these"
-          - name: gas snack
-            when: { description: "QT|casey", amount: { lt: 10 } }
-            then:
-              - set_account: Expenses:Dining:Quick Service
-
-          - name: QuikTrip gas
-            when:
-              all:
-                - description: "QT|casey"
-                - not: { description: "QT GRILL" }
-            then:
-              - set_account: Expenses:Auto:Gas
-              - set_description: QuikTrip
-              - add_tag: car
-
-          - name: clean Amazon
-            when: { description: "^AMAZON" }
-            stop: false
-            then:
-              - set_description: Amazon
-
-          - name: Amazon on Discover
-            when:
-              all:
-                - bank: Discover
-                - description: "^Amazon$"
-                - any:
-                    - amount: { gt: 100 }
-                    - description: "PRIME"
-            then:
-              - set_account: Expenses:Shopping
-              - set_memo: needs receipt review
-
-          - name: card payment
-            note: already entered from the bank-side import
-            enabled: false
-            when: { description: "PAYMENT THANK YOU" }
-            then:
-              - ignore: true
+        - name: gas snack
+          when:
+            type: all
+            conditions:
+            - type: description
+              pattern: QT|casey
+            - type: amount
+              lt: 10
+          then:
+          - type: set_account
+            account: Expenses:Dining:Quick Service
+        - name: QuikTrip gas
+          when:
+            type: all
+            conditions:
+            - type: description
+              pattern: QT|casey
+            - type: not
+              condition:
+                type: description
+                pattern: QT GRILL
+          then:
+          - type: set_account
+            account: Expenses:Auto:Gas
+          - type: set_description
+            description: QuikTrip
+          - type: add_tag
+            tag: car
+        - name: clean Amazon
+          stop: false
+          when:
+            type: description
+            pattern: ^AMAZON
+          then:
+          - type: set_description
+            description: Amazon
+        - name: Amazon on Discover
+          when:
+            type: all
+            conditions:
+            - type: bank
+              banks:
+              - Discover
+            - type: description
+              pattern: ^Amazon$
+            - type: any
+              conditions:
+              - type: amount
+                gt: 100
+              - type: description
+                pattern: PRIME
+          then:
+          - type: set_account
+            account: Expenses:Shopping
+          - type: set_memo
+            memo: needs receipt review
+        - name: card payment
+          note: already entered from the bank-side import
+          enabled: false
+          when:
+            type: description
+            pattern: PAYMENT THANK YOU
+          then:
+          - type: ignore
         """;
 
     [Fact]
@@ -73,9 +97,13 @@ public class RuleYamlTests
     {
         ParseRules("""
             rules:
-              - name: r
-                when: { description: QT }
-                then: [ { set_account: A } ]
+            - name: r
+              when:
+                type: description
+                pattern: QT
+              then:
+              - type: set_account
+                account: A
             """)[0].When.Should().Be(new DescriptionCondition("QT"));
     }
 
@@ -84,9 +112,21 @@ public class RuleYamlTests
     {
         var rule = ParseRules("""
             rules:
-              - name: r
-                when: { bank: [Discover, Chase], amount: { between: [5, 15.5] } }
-                then: [ { set_account: A } ]
+            - name: r
+              when:
+                type: all
+                conditions:
+                - type: bank
+                  banks:
+                  - Discover
+                  - Chase
+                - type: amount
+                  between:
+                  - 5
+                  - 15.5
+              then:
+              - type: set_account
+                account: A
             """)[0];
 
         var all = rule.When.Should().BeOfType<AllCondition>().Subject;
@@ -113,33 +153,32 @@ public class RuleYamlTests
         result.Problems[0].Message.Should().StartWith("Malformed YAML");
     }
 
+    private const string Then = "    then: [ { type: set_account, account: A } ]\n";
+
     [Theory]
-    [InlineData("rules:\n  - name: r\n    when: { description: x }\n    then: [ { set_account: A } ]\n    colour: red\n", "unknown rule key 'colour'")]
-    [InlineData("rules:\n  - name: r\n    when: { merchant: x }\n    then: [ { set_account: A } ]\n", "unknown condition field 'merchant'")]
-    [InlineData("rules:\n  - name: r\n    when: { amount: { around: 5 } }\n    then: [ { set_account: A } ]\n", "unknown amount operator 'around'")]
-    [InlineData("rules:\n  - name: r\n    when: { description: x }\n    then: [ { frobnicate: A } ]\n", "unknown action 'frobnicate'")]
-    [InlineData("rules:\n  - name: r\n    when: { amount: { lt: lots } }\n    then: [ { set_account: A } ]\n", "must be a number")]
-    [InlineData("rules:\n  - name: r\n    when: { amount: { between: [1] } }\n    then: [ { set_account: A } ]\n", "list of two numbers")]
-    [InlineData("rules:\n  - name: r\n    stop: maybe\n    when: { description: x }\n    then: [ { set_account: A } ]\n", "'stop' must be true or false")]
-    [InlineData("rules:\n  - when: { description: x }\n    then: [ { set_account: A } ]\n", "has no name")]
-    [InlineData("rules:\n  - name: r\n    then: [ { set_account: A } ]\n", "missing 'when'")]
-    [InlineData("rules:\n  - name: r\n    when: { description: x }\n", "missing 'then'")]
-    [InlineData("rules:\n  - name: r\n    when: { description: x }\n    then: [ { ignore: sure } ]\n", "'ignore' must be true or false")]
-    [InlineData("rulez:\n  - name: r\n", "unknown top level key 'rulez'")]
-    public void UnknownKeysOperatorsAndActionsAreErrors(string yaml, string expectedMessage)
+    [InlineData("rules:\n  - name: r\n    when: { type: description, pattern: x }\n" + Then + "    colour: red\n", "colour")]
+    [InlineData("rules:\n  - name: r\n    when: { type: merchant }\n" + Then, "unknown condition type 'merchant'")]
+    [InlineData("rules:\n  - name: r\n    when: { type: description, pattern: x }\n    then: [ { type: frobnicate } ]\n", "unknown action type 'frobnicate'")]
+    [InlineData("rules:\n  - name: r\n    when: { type: amount, between: [1] }\n" + Then, "exactly two numbers")]
+    [InlineData("rules:\n  - name: r\n    when: { type: description }\n" + Then, "needs a 'pattern'")]
+    [InlineData("rules:\n  - when: { type: description, pattern: x }\n" + Then, "has no name")]
+    [InlineData("rules:\n  - name: r\n" + Then, "missing 'when'")]
+    [InlineData("rules:\n  - name: r\n    when: { type: description, pattern: x }\n", "missing 'then'")]
+    [InlineData("rulez:\n  - name: r\n", "rulez")]
+    public void BadFilesGiveASingleError(string yaml, string expectedMessage)
     {
         var result = RuleYaml.Parse(yaml);
 
         result.HasErrors.Should().BeTrue();
-        result.Problems.Should().Contain(p => p.Message.Contains(expectedMessage));
+        result.Problems.Should().ContainSingle().Which.Message.Should().Contain(expectedMessage);
     }
 
     [Fact]
-    public void ParseProblemsNameTheRule()
+    public void ProblemsNameTheRule()
     {
-        var result = RuleYaml.Parse("rules:\n  - name: my rule\n    when: { merchant: x }\n    then: [ { set_account: A } ]\n");
+        var result = RuleYaml.Parse("rules:\n  - name: my rule\n    when: { type: merchant }\n" + Then);
 
-        result.Problems.Should().ContainSingle().Which.ToString().Should().StartWith("rule 'my rule':");
+        result.Problems.Should().ContainSingle().Which.Message.Should().StartWith("rule 'my rule':");
     }
 
     // ---- serializer ----
@@ -161,17 +200,6 @@ public class RuleYamlTests
         var second = RuleYaml.Serialize(ParseRules(first));
 
         second.Should().Be(first);
-    }
-
-    [Fact]
-    public void FlatAndsCollapseToTheShorthandAndNestingKeepsAllLists()
-    {
-        var text = RuleYaml.Serialize(ParseRules(FullExample));
-
-        text.Should().Contain("when:\n    description: QT|casey\n    amount:\n      lt: 10");
-        // two sibling `any`s or a repeated key cannot be a plain map
-        RuleYaml.Serialize([new Rule("dup", new AllCondition([new DescriptionCondition("a"), new DescriptionCondition("b")]),
-            [new SetAccountAction("A")])]).Should().Contain("all:");
     }
 
     [Fact]

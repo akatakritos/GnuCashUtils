@@ -53,27 +53,36 @@ Rules categorize rows deterministically, ahead of the classifier. They live in `
 
 ```yaml
 rules:
-  - name: QuikTrip gas
-    when:
-      all:
-        - description: "QT|casey"       # case-insensitive regex
-        - not: { description: "QT GRILL" }
-    then:
-      - set_account: Expenses:Auto:Gas
-      - set_description: QuikTrip
-      - add_tag: car
+- name: QuikTrip gas
+  when:
+    type: all
+    conditions:
+    - type: description
+      pattern: QT|casey            # case-insensitive regex
+    - type: not
+      condition:
+        type: description
+        pattern: QT GRILL
+  then:
+  - type: set_account
+    account: Expenses:Auto:Gas
+  - type: set_description
+    description: QuikTrip
 ```
+
+The file is written by the rules editor, so every condition and action carries an explicit `type`. You normally don't
+edit it by hand.
 
 - Rules run top to bottom. A matching rule applies its actions and, unless it says `stop: false`, ends evaluation. Rules
   with `stop: false` can clean up a description for the rules after them.
 - Conditions: `description` (regex), `amount` (`lt`, `lte`, `gt`, `gte`, `eq`, `between`), `bank` (names from `config.yml`),
-  combined with `all`, `any`, `not`. A plain map is an implicit `all`.
+  combined with `all`, `any`, `not`.
 - Amounts are normalized by the bank's `sign_convention`: positive is money spent, negative is money received.
 - Actions: `set_account`, `set_description`, `set_memo`, `add_tag` (written to the transaction notes as `#[tag]`), `ignore`
   (leaves the row out of the saved CSV; it is dimmed in the grid).
 - If no rule sets an account, the classifier fills in as usual. The grid tooltip on the confidence column names the rule.
 - `rules.yml` is reloaded when it changes. If it is broken, the last good rules stay in use and the problems are shown when
-  you open a CSV. Rules written under a `rules:` key in `config.yml` are no longer read.
+  you open a CSV.
 
 ### Tagger
 

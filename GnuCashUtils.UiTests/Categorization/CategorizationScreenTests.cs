@@ -108,15 +108,20 @@ public class CategorizationScreenTests(ITestOutputHelper output)
     {
         var (window, screen, vm) = BuildScreen("""
             rules:
-              - name: skip mystery
-                when: { description: Mystery }
-                then:
-                  - ignore: true
-              - name: tidy groceries
-                when: { description: Grocery }
-                stop: false
-                then:
-                  - set_description: Grocery Store (tidied)
+            - name: skip mystery
+              when:
+                type: description
+                pattern: Mystery
+              then:
+              - type: ignore
+            - name: tidy groceries
+              stop: false
+              when:
+                type: description
+                pattern: Grocery
+              then:
+              - type: set_description
+                description: Grocery Store (tidied)
             """);
 
         var load = vm.LoadCsv("/downloads/sample.csv");

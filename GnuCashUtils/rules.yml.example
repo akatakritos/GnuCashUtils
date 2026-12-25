@@ -1,7 +1,7 @@
 # Categorization rules. Copy to ~/.config/GnuCashUtils/rules.yml (next to config.yml).
 #
-# The app may rewrite this file (the rules editor does), and YAML comments do not survive a rewrite.
-# Put per-rule remarks in `note:` instead.
+# This file is written by the rules editor; you normally don't edit it by hand, and YAML comments do not survive a
+# save. Put per-rule remarks in `note:` instead.
 #
 # Rules run top to bottom against each CSV row. A rule that matches applies its `then` actions in order.
 # By default it then stops (`stop: true`); with `stop: false` evaluation continues with the next rule, which sees
@@ -10,62 +10,86 @@
 # Amounts are normalized by the bank's `sign_convention`: positive is money spent, negative is money received,
 # no matter how the bank's CSV reports it.
 #
+# Every condition and action has a `type`:
+#
 # when:
-#   description: regex, case-insensitive, unanchored ("QT" matches "THE QT STORE"; use ^ and $ to anchor)
-#   amount:      lt, lte, gt, gte, eq, between: [low, high]   (several operators in one map must all hold)
-#   bank:        a bank name (or list of names) from config.yml `banks:`. Leave out for all banks.
-#   all: [...]   every condition must hold
-#   any: [...]   at least one must hold
-#   not: {...}   negates a condition
-#   A plain map under `when` is an implicit `all` of its entries.
+#   type: description   pattern: regex, case-insensitive, unanchored ("QT" matches "THE QT STORE")
+#   type: amount        lt, lte, gt, gte, eq, between: [low, high]   (several operators in one condition must all hold)
+#   type: bank          banks: [names from config.yml `banks:`]
+#   type: all           conditions: [...]  every one must hold
+#   type: any           conditions: [...]  at least one must hold
+#   type: not           condition: {...}   negates a condition
 #
 # then (run in order; later set_* actions overwrite earlier ones, tags accumulate):
-#   set_account:     full account name, e.g. Expenses:Auto:Gas
-#   set_description: replace the transaction description
-#   set_memo:        set the split memo
-#   add_tag:         add a tag (name or name=value); saved in the transaction notes as #[name] / #[name=value]
-#   ignore: true     leave the row out of the saved CSV
+#   type: set_account       account: full account name, e.g. Expenses:Auto:Gas
+#   type: set_description   description: replace the transaction description
+#   type: set_memo          memo: set the split memo
+#   type: add_tag           tag: name or name=value; saved in the transaction notes as #[name] / #[name=value]
+#   type: ignore            leave the row out of the saved CSV
 #
-# A rule that stops evaluation needs a set_account (or ignore: true). Rules that only clean things up should use
+# A rule that stops evaluation needs a set_account (or ignore). Rules that only clean things up should use
 # `stop: false`.
 rules:
-  # Shorthand: a plain map under `when` means "all of these"
-  - name: gas snack
-    when: { description: "QT|casey", amount: { lt: 10 } }
-    then:
-      - set_account: Expenses:Dining:Quick Service
-
-  - name: QuikTrip gas
-    when:
-      all:
-        - description: "QT|casey"
-        - not: { description: "QT GRILL" }
-    then:
-      - set_account: Expenses:Auto:Gas
-      - set_description: QuikTrip
-      - add_tag: car
-
-  # Normalization pass: does not stop, later rules see the cleaned description
-  - name: clean Amazon
-    when: { description: "^AMAZON" }
-    stop: false
-    then:
-      - set_description: Amazon
-
-  - name: Amazon on Discover
-    when:
-      all:
-        - bank: Discover
-        - description: "^Amazon$"
-        - any:
-            - amount: { gt: 100 }
-            - description: "PRIME"
-    then:
-      - set_account: Expenses:Shopping
-      - set_memo: needs receipt review
-
-  - name: card payment
-    note: already entered from the bank-side import
-    when: { description: "PAYMENT THANK YOU" }
-    then:
-      - ignore: true
+- name: gas snack
+  when:
+    type: all
+    conditions:
+    - type: description
+      pattern: QT|casey
+    - type: amount
+      lt: 10
+  then:
+  - type: set_account
+    account: Expenses:Dining:Quick Service
+- name: QuikTrip gas
+  when:
+    type: all
+    conditions:
+    - type: description
+      pattern: QT|casey
+    - type: not
+      condition:
+        type: description
+        pattern: QT GRILL
+  then:
+  - type: set_account
+    account: Expenses:Auto:Gas
+  - type: set_description
+    description: QuikTrip
+  - type: add_tag
+    tag: car
+- name: clean Amazon
+  stop: false
+  when:
+    type: description
+    pattern: ^AMAZON
+  then:
+  - type: set_description
+    description: Amazon
+- name: Amazon on Discover
+  when:
+    type: all
+    conditions:
+    - type: bank
+      banks:
+      - Discover
+    - type: description
+      pattern: ^Amazon$
+    - type: any
+      conditions:
+      - type: amount
+        gt: 100
+      - type: description
+        pattern: PRIME
+  then:
+  - type: set_account
+    account: Expenses:Shopping
+  - type: set_memo
+    memo: needs receipt review
+- name: card payment
+  note: already entered from the bank-side import
+  when:
+    type: description
+    pattern: PAYMENT THANK YOU
+  then:
+  - type: ignore

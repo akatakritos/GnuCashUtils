@@ -35,14 +35,23 @@ public static class RuleTestHelpers
     /// <summary>The two rules that used to live in config.yml, in the new format.</summary>
     public const string PortedRules = """
         rules:
-          - name: gas snack
-            when: { description: "QT|casey", amount: { lt: 10 } }
-            then:
-              - set_account: Expenses:Dining:Quick Service
-
-          - name: QuikTrip gas
-            when: { description: "QT|casey" }
-            then:
-              - set_account: Expenses:Auto:Gas
+        - name: gas snack
+          when:
+            type: all
+            conditions:
+            - type: description
+              pattern: QT|casey
+            - type: amount
+              lt: 10
+          then:
+          - type: set_account
+            account: Expenses:Dining:Quick Service
+        - name: QuikTrip gas
+          when:
+            type: description
+            pattern: QT|casey
+          then:
+          - type: set_account
+            account: Expenses:Auto:Gas
         """;
 }

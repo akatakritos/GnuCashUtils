@@ -13,7 +13,8 @@ public class RuleEngineTests
               - name: r
                 when: {whenYaml}
                 then:
-                  - set_account: Expenses:X
+                  - type: set_account
+                    account: Expenses:X
             """);
         return rules.Evaluate(description, amount, bank);
     }
@@ -28,49 +29,49 @@ public class RuleEngineTests
     [InlineData("qt 1234 kansas city mo", true)]
     [InlineData("SHELL OIL 5678", false)]
     public void DescriptionIsACaseInsensitiveRegex(string description, bool expected)
-        => Matches("{ description: \"^QT\\\\b\" }", description).Should().Be(expected);
+        => Matches("{ type: description, pattern: \"^QT\\\\b\" }", description).Should().Be(expected);
 
     [Fact]
     public void DescriptionRegexIsNotAnchoredUnlessAsked()
     {
-        Matches("{ description: QT }", "THE QT STORE").Should().BeTrue();
-        Matches("{ description: \"^QT\" }", "THE QT STORE").Should().BeFalse();
+        Matches("{ type: description, pattern: QT }", "THE QT STORE").Should().BeTrue();
+        Matches("{ type: description, pattern: \"^QT\" }", "THE QT STORE").Should().BeFalse();
     }
 
     [Theory]
-    [InlineData("{ amount: { lt: 10 } }", 9.99, true)]
-    [InlineData("{ amount: { lt: 10 } }", 10, false)]
-    [InlineData("{ amount: { lte: 10 } }", 10, true)]
-    [InlineData("{ amount: { gt: 10 } }", 10, false)]
-    [InlineData("{ amount: { gt: 10 } }", 10.01, true)]
-    [InlineData("{ amount: { gte: 10 } }", 10, true)]
-    [InlineData("{ amount: { eq: 10 } }", 10, true)]
-    [InlineData("{ amount: { eq: 10 } }", 10.5, false)]
-    [InlineData("{ amount: 10 }", 10, true)]
-    [InlineData("{ amount: { between: [5, 15] } }", 5, true)]
-    [InlineData("{ amount: { between: [5, 15] } }", 15, true)]
-    [InlineData("{ amount: { between: [5, 15] } }", 15.01, false)]
-    [InlineData("{ amount: { gt: 5, lt: 15 } }", 10, true)]
-    [InlineData("{ amount: { gt: 5, lt: 15 } }", 20, false)]
-    [InlineData("{ amount: { lt: 0 } }", -3, true)]
+    [InlineData("{ type: amount, lt: 10 }", 9.99, true)]
+    [InlineData("{ type: amount, lt: 10 }", 10, false)]
+    [InlineData("{ type: amount, lte: 10 }", 10, true)]
+    [InlineData("{ type: amount, gt: 10 }", 10, false)]
+    [InlineData("{ type: amount, gt: 10 }", 10.01, true)]
+    [InlineData("{ type: amount, gte: 10 }", 10, true)]
+    [InlineData("{ type: amount, eq: 10 }", 10, true)]
+    [InlineData("{ type: amount, eq: 10 }", 10.5, false)]
+    [InlineData("{ type: amount, eq: 10 }", 10, true)]
+    [InlineData("{ type: amount, between: [5, 15] }", 5, true)]
+    [InlineData("{ type: amount, between: [5, 15] }", 15, true)]
+    [InlineData("{ type: amount, between: [5, 15] }", 15.01, false)]
+    [InlineData("{ type: amount, gt: 5, lt: 15 }", 10, true)]
+    [InlineData("{ type: amount, gt: 5, lt: 15 }", 20, false)]
+    [InlineData("{ type: amount, lt: 0 }", -3, true)]
     public void AmountOperators(string when, double amount, bool expected)
         => Matches(when, "anything", (decimal)amount).Should().Be(expected);
 
     [Fact]
     public void BankAcceptsANameOrAList()
     {
-        Matches("{ bank: Discover }", "x", bank: "Discover").Should().BeTrue();
-        Matches("{ bank: discover }", "x", bank: "Discover").Should().BeTrue();
-        Matches("{ bank: Discover }", "x", bank: "Chase").Should().BeFalse();
-        Matches("{ bank: [Discover, Chase] }", "x", bank: "Chase").Should().BeTrue();
-        Matches("{ bank: Discover }", "x", bank: null).Should().BeFalse();
+        Matches("{ type: bank, banks: [Discover] }", "x", bank: "Discover").Should().BeTrue();
+        Matches("{ type: bank, banks: [discover] }", "x", bank: "Discover").Should().BeTrue();
+        Matches("{ type: bank, banks: [Discover] }", "x", bank: "Chase").Should().BeFalse();
+        Matches("{ type: bank, banks: [Discover, Chase] }", "x", bank: "Chase").Should().BeTrue();
+        Matches("{ type: bank, banks: [Discover] }", "x", bank: null).Should().BeFalse();
     }
 
     [Fact]
     public void ARuleWithoutABankConditionAppliesToAllBanks()
     {
-        Matches("{ description: x }", "x", bank: "Discover").Should().BeTrue();
-        Matches("{ description: x }", "x", bank: "Chase").Should().BeTrue();
+        Matches("{ type: description, pattern: x }", "x", bank: "Discover").Should().BeTrue();
+        Matches("{ type: description, pattern: x }", "x", bank: "Chase").Should().BeTrue();
     }
 
     // ---- combinators ----
@@ -78,7 +79,7 @@ public class RuleEngineTests
     [Fact]
     public void APlainMapIsAnImplicitAll()
     {
-        const string when = "{ description: QT, amount: { lt: 10 }, bank: Discover }";
+        const string when = "{ type: all, conditions: [ { type: description, pattern: QT }, { type: amount, lt: 10 }, { type: bank, banks: [Discover] } ] }";
         Matches(when, "QT", 5, "Discover").Should().BeTrue();
         Matches(when, "QT", 50, "Discover").Should().BeFalse();
         Matches(when, "QT", 5, "Chase").Should().BeFalse();
@@ -89,14 +90,14 @@ public class RuleEngineTests
     public void AllAnyAndNotNestFreely()
     {
         const string when = """
-            { all: [ { bank: Discover }, { description: "^Amazon$" }, { any: [ { amount: { gt: 100 } }, { description: PRIME } ] } ] }
+            { type: all, conditions: [ { type: bank, banks: [Discover] }, { type: description, pattern: "^Amazon$" }, { type: any, conditions: [ { type: amount, gt: 100 }, { type: description, pattern: PRIME } ] } ] }
             """;
         // description can only be exactly Amazon so PRIME inside Any can never help; amount decides
         Matches(when, "Amazon", 150, "Discover").Should().BeTrue();
         Matches(when, "Amazon", 50, "Discover").Should().BeFalse();
         Matches(when, "Amazon", 150, "Chase").Should().BeFalse();
 
-        const string negated = "{ all: [ { description: QT }, { not: { description: GRILL } } ] }";
+        const string negated = "{ type: all, conditions: [ { type: description, pattern: QT }, { type: not, condition: { type: description, pattern: GRILL } } ] }";
         Matches(negated, "QT 123").Should().BeTrue();
         Matches(negated, "QT GRILL 123").Should().BeFalse();
     }
@@ -104,7 +105,7 @@ public class RuleEngineTests
     [Fact]
     public void AnyMatchesWhenOneBranchDoes()
     {
-        const string when = "{ any: [ { description: QT }, { description: CASEY } ] }";
+        const string when = "{ type: any, conditions: [ { type: description, pattern: QT }, { type: description, pattern: CASEY } ] }";
         Matches(when, "casey's").Should().BeTrue();
         Matches(when, "QT").Should().BeTrue();
         Matches(when, "SHELL").Should().BeFalse();
@@ -117,15 +118,23 @@ public class RuleEngineTests
     {
         var result = Compile("""
             rules:
-              - name: r
-                when: { description: x }
-                then:
-                  - set_account: Expenses:A
-                  - set_description: First
-                  - set_memo: one
-                  - set_account: Expenses:B
-                  - set_description: Second
-                  - set_memo: two
+            - name: r
+              when:
+                type: description
+                pattern: x
+              then:
+              - type: set_account
+                account: Expenses:A
+              - type: set_description
+                description: First
+              - type: set_memo
+                memo: one
+              - type: set_account
+                account: Expenses:B
+              - type: set_description
+                description: Second
+              - type: set_memo
+                memo: two
             """).Evaluate("x", 1, null);
 
         result.Account.Should().Be("Expenses:B");
@@ -138,17 +147,25 @@ public class RuleEngineTests
     {
         var result = Compile("""
             rules:
-              - name: a
-                when: { description: x }
-                stop: false
-                then:
-                  - add_tag: car
-                  - add_tag: car
-              - name: b
-                when: { description: x }
-                then:
-                  - add_tag: trip=ks
-                  - set_account: Expenses:A
+            - name: a
+              stop: false
+              when:
+                type: description
+                pattern: x
+              then:
+              - type: add_tag
+                tag: car
+              - type: add_tag
+                tag: car
+            - name: b
+              when:
+                type: description
+                pattern: x
+              then:
+              - type: add_tag
+                tag: trip=ks
+              - type: set_account
+                account: Expenses:A
             """).Evaluate("x", 1, null);
 
         result.Tags.Should().Equal("car", "trip=ks");
@@ -159,10 +176,12 @@ public class RuleEngineTests
     {
         var result = Compile("""
             rules:
-              - name: payment
-                when: { description: PAYMENT }
-                then:
-                  - ignore: true
+            - name: payment
+              when:
+                type: description
+                pattern: PAYMENT
+              then:
+              - type: ignore
             """).Evaluate("PAYMENT THANK YOU", 1, null);
 
         result.Ignore.Should().BeTrue();
@@ -176,12 +195,20 @@ public class RuleEngineTests
     {
         var rules = Compile("""
             rules:
-              - name: first
-                when: { description: x }
-                then: [ { set_account: Expenses:First } ]
-              - name: second
-                when: { description: x }
-                then: [ { set_account: Expenses:Second } ]
+            - name: first
+              when:
+                type: description
+                pattern: x
+              then:
+              - type: set_account
+                account: Expenses:First
+            - name: second
+              when:
+                type: description
+                pattern: x
+              then:
+              - type: set_account
+                account: Expenses:Second
             """);
 
         var result = rules.Evaluate("x", 1, null);
@@ -195,15 +222,21 @@ public class RuleEngineTests
     {
         var rules = Compile("""
             rules:
-              - name: clean Amazon
-                when: { description: "^AMAZON" }
-                stop: false
-                then:
-                  - set_description: Amazon
-              - name: Amazon shopping
-                when: { description: "^Amazon$" }
-                then:
-                  - set_account: Expenses:Shopping
+            - name: clean Amazon
+              stop: false
+              when:
+                type: description
+                pattern: ^AMAZON
+              then:
+              - type: set_description
+                description: Amazon
+            - name: Amazon shopping
+              when:
+                type: description
+                pattern: ^Amazon$
+              then:
+              - type: set_account
+                account: Expenses:Shopping
             """);
 
         var result = rules.Evaluate("AMAZON.COM/XKJG#129iX", 10, null);
@@ -219,13 +252,21 @@ public class RuleEngineTests
     {
         var rules = Compile("""
             rules:
-              - name: off
-                enabled: false
-                when: { description: x }
-                then: [ { set_account: Expenses:Off } ]
-              - name: on
-                when: { description: x }
-                then: [ { set_account: Expenses:On } ]
+            - name: off
+              enabled: false
+              when:
+                type: description
+                pattern: x
+              then:
+              - type: set_account
+                account: Expenses:Off
+            - name: on
+              when:
+                type: description
+                pattern: x
+              then:
+              - type: set_account
+                account: Expenses:On
             """);
 
         var result = rules.Evaluate("x", 1, null);
@@ -250,12 +291,17 @@ public class RuleEngineTests
     {
         var result = Compile("""
             rules:
-              - name: gas
-                when: { description: QT }
-                then:
-                  - set_account: Expenses:Auto:Gas
-                  - set_description: QuikTrip
-                  - add_tag: car
+            - name: gas
+              when:
+                type: description
+                pattern: QT
+              then:
+              - type: set_account
+                account: Expenses:Auto:Gas
+              - type: set_description
+                description: QuikTrip
+              - type: add_tag
+                tag: car
             """).Evaluate("QT 55", 30, null);
 
         var entry = result.Trace.Should().ContainSingle().Subject;
