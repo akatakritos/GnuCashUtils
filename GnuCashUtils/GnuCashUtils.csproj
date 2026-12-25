@@ -77,6 +77,10 @@
         <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         <TargetPath>TransactionReportTemplate.html.hbs</TargetPath>
       </None>
+      <None Update="Reporting/ValueOverTime/ValueOverTimeTemplate.html.hbs">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <TargetPath>ValueOverTimeTemplate.html.hbs</TargetPath>
+      </None>
       <None Update="Reporting/InvestmentReport/InvestmentReportTemplate.html.hbs">
         <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         <TargetPath>InvestmentReportTemplate.html.hbs</TargetPath>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Value Over Time</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; color: #333; font-size: 14px; }
+        h1 { font-size: 1.5rem; margin-bottom: 0.25rem; border-bottom: 2px solid #333; padding-bottom: 0.5rem; }
+        .sub { color: #777; margin-bottom: 1.2rem; }
+        .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: 0.8rem 0 1.5rem; }
+        .legend .item { display: flex; align-items: center; gap: 0.4rem; }
+        .swatch { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+        .dash { width: 22px; border-top: 2px dashed #222; display: inline-block; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 0.3rem 0.6rem; text-align: right; border-bottom: 1px solid #e6e6e6; }
+        th:first-child, td:first-child { text-align: left; white-space: nowrap; }
+        th { background: #f2f2f2; font-size: 0.85rem; }
+        td.total { font-weight: 700; }
+        .box { border-radius: 6px; padding: 0.6rem 1rem; margin: 1rem 0; background: #fff8e1; border: 1px solid #f0dc9a; }
+        .small { font-size: 0.8rem; color: #777; }
+        #tip { position: absolute; display: none; pointer-events: none; background: #fff; border: 1px solid #bbb; border-radius: 6px; padding: 0.5rem 0.7rem;
+               box-shadow: 0 2px 8px rgba(0,0,0,0.18); font-size: 12px; min-width: 190px; z-index: 10; }
+        #tip .date { font-weight: 700; margin-bottom: 0.25rem; }
+        #tip .row { display: flex; justify-content: space-between; gap: 1rem; }
+        #tip .row .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+        #tip .sum { border-top: 1px solid #ddd; margin-top: 0.25rem; padding-top: 0.25rem; }
+    </style>
+</head>
+<body>
+    <h1>Value Over Time</h1>
+    <div class="sub">{{Title}}. Shares held on each date times the latest price on or before it.</div>
+
+    {{#if HasNotes}}
+    <div class="box"><ul>{{#each Notes}}<li>{{this}}</li>{{/each}}</ul></div>
+    {{/if}}
+
+    <div id="tip"></div>
+    <div id="chart"></div>
+
+    <div class="legend">
+        {{#each Legend}}
+        <span class="item"><span class="swatch" style="background:{{Color}}"></span>{{Name}} <span class="small">{{Value}} now</span></span>
+        {{/each}}
+        <span class="item"><span class="dash"></span>Money put in (cumulative)</span>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Date</th>
+                {{#each OwnerNames}}<th>{{this}}</th>{{/each}}
+                <th>Total</th>
+                <th>Put in</th>
+            </tr>
+        </thead>
+        <tbody>
+        {{#each Rows}}
+            <tr>
+                <td>{{Date}}</td>
+                {{#each Cells}}<td>{{this}}</td>{{/each}}
+                <td class="total">{{Total}}</td>
+                <td>{{PutIn}}</td>
+            </tr>
+        {{/each}}
+        </tbody>
+    </table>
+    <p class="small">The gap between the top of the colored area and the dashed line is what you've earned. Hover over the chart for the numbers on any date.
+        Months with unentered payouts will look low, since those shares aren't in the file yet.</p>
+<script type="application/json" id="chart-data">{{{ChartJson}}}</script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+<script>
+(function () {
+    var host = document.getElementById('chart');
+    if (typeof d3 === 'undefined') {
+        host.innerHTML = '<p class="small">The chart needs an internet connection to load d3 (from cdn.jsdelivr.net). The table below still works.</p>';
+        return;
+    }
+
+    var data = JSON.parse(document.getElementById('chart-data').textContent);
+    var parse = d3.utcParse('%Y-%m-%d');
+    var points = data.points.map(function (p) { return { date: parse(p.date), values: p.values, total: p.total, putIn: p.putIn }; });
+    var names = data.owners.map(function (o) { return o.name; });
+    var color = d3.scaleOrdinal(names, data.owners.map(function (o) { return o.color; }));
+
+    var W = 1000, H = 420, m = { top: 16, right: 20, bottom: 36, left: 78 };
+    var x = d3.scaleUtc(d3.extent(points, function (p) { return p.date; }), [m.left, W - m.right]);
+    var y = d3.scaleLinear([0, d3.max(points, function (p) { return Math.max(p.total, p.putIn); })], [H - m.bottom, m.top]).nice();
+
+    var svg = d3.select(host).append('svg').attr('viewBox', [0, 0, W, H]).attr('width', '100%')
+        .style('font-family', '-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif');
+
+    // Gridlines and axes
+    svg.append('g').attr('transform', 'translate(' + m.left + ',0)')
+        .call(d3.axisLeft(y).ticks(6).tickSize(-(W - m.left - m.right)).tickFormat(function (v) { return v === 0 ? '$0' : '$' + d3.format('~s')(v).replace('k', 'k'); }))
+        .call(function (g) { g.select('.domain').remove(); g.selectAll('line').attr('stroke', '#e6e6e6'); g.selectAll('text').attr('fill', '#666').attr('font-size', 11); });
+    var span = (x.domain()[1] - x.domain()[0]) / 864e5;
+    svg.append('g').attr('transform', 'translate(0,' + (H - m.bottom) + ')')
+        .call(d3.axisBottom(x).ticks(span > 730 ? d3.utcYear : d3.utcMonth.every(3)).tickFormat(span > 730 ? d3.utcFormat('%Y') : d3.utcFormat('%b %y')))
+        .call(function (g) { g.select('.domain').attr('stroke', '#999'); g.selectAll('text').attr('fill', '#666').attr('font-size', 11); });
+
+    // Stacked areas. names[0] is drawn at the bottom
+    var series = d3.stack().keys(names).value(function (p, k) { return p.values[k] || 0; })(points);
+    var area = d3.area()
+        .x(function (d) { return x(d.data.date); })
+        .y0(function (d) { return y(d[0]); })
+        .y1(function (d) { return y(d[1]); });
+    svg.append('g').selectAll('path').data(series).join('path')
+        .attr('fill', function (s) { return color(s.key); }).attr('fill-opacity', 0.78)
+        .attr('stroke', function (s) { return color(s.key); }).attr('d', area);
+
+    // Money put in
+    svg.append('path').datum(points).attr('fill', 'none').attr('stroke', '#222').attr('stroke-width', 2).attr('stroke-dasharray', '6 4')
+        .attr('d', d3.line().x(function (p) { return x(p.date); }).y(function (p) { return y(p.putIn); }));
+
+    // Hover
+    var cross = svg.append('line').attr('y1', m.top).attr('y2', H - m.bottom).attr('stroke', '#333').style('display', 'none').attr('pointer-events', 'none');
+    var dots = svg.append('circle').attr('r', 4).attr('fill', '#222').style('display', 'none').attr('pointer-events', 'none');
+    var tip = d3.select('#tip');
+    var money = d3.format('$,.0f');
+    var dateFmt = d3.utcFormat('%b %-d, %Y');
+    var bisect = d3.bisector(function (p) { return p.date; }).center;
+    function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+
+    svg.append('rect').attr('x', m.left).attr('y', m.top).attr('width', W - m.left - m.right).attr('height', H - m.top - m.bottom)
+        .attr('fill', 'transparent').style('cursor', 'crosshair')
+        .on('mousemove', function (event) {
+            var mx = d3.pointer(event)[0];
+            var p = points[bisect(points, x.invert(mx))];
+            cross.attr('x1', x(p.date)).attr('x2', x(p.date)).style('display', null);
+            dots.attr('cx', x(p.date)).attr('cy', y(p.total)).style('display', null);
+
+            var html = '<div class="date">' + esc(dateFmt(p.date)) + '</div>';
+            names.slice().reverse().forEach(function (n) {
+                var v = p.values[n] || 0;
+                if (!v) return;
+                html += '<div class="row"><span><span class="sw" style="background:' + esc(color(n)) + '"></span>' + esc(n) + '</span><span>' + money(v) + '</span></div>';
+            });
+            html += '<div class="row sum"><strong>Total</strong><strong>' + money(p.total) + '</strong></div>';
+            html += '<div class="row"><span>Money put in</span><span>' + money(p.putIn) + '</span></div>';
+            tip.html(html).style('display', 'block');
+
+            var node = tip.node();
+            var left = event.pageX + 16;
+            if (event.clientX + node.offsetWidth + 24 > window.innerWidth) left = event.pageX - node.offsetWidth - 16;
+            tip.style('left', left + 'px').style('top', (event.pageY + 12) + 'px');
+        })
+        .on('mouseleave', function () { tip.style('display', 'none'); cross.style('display', 'none'); dots.style('display', 'none'); });
+})();
+</script>
+</body>
+</html>

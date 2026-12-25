@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:investmentReport="clr-namespace:GnuCashUtils.Reporting.ValueOverTime"
+             mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="200"
+             x:Class="GnuCashUtils.Reporting.ValueOverTime.ValueOverTimeView"
+             x:DataType="investmentReport:ValueOverTimeViewModel"
+             Padding="8">
+    <Design.DataContext>
+        <investmentReport:ValueOverTimeViewModel />
+    </Design.DataContext>
+
+    <StackPanel Spacing="8">
+        <TextBlock TextWrapping="Wrap"
+                   Text="A chart of what your funds were worth over time, with a band for each top-level account and a line for the money you put in. Leave From empty to start at your first entry." />
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="From:" VerticalAlignment="Center" />
+            <CalendarDatePicker x:Name="FromPicker" SelectedDate="{Binding From}" Watermark="Since the beginning" />
+            <TextBlock Text="To:" VerticalAlignment="Center" Margin="8,0,0,0" />
+            <CalendarDatePicker x:Name="ToPicker" SelectedDate="{Binding To}" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="AllTimeButton" Content="All time" Command="{Binding AllTimeCommand}" />
+            <Button x:Name="ThisYearButton" Content="This year" Command="{Binding ThisYearCommand}" />
+            <Button x:Name="LastYearButton" Content="Last year" Command="{Binding LastYearCommand}" />
+            <Button x:Name="Last12MonthsButton" Content="Last 12 months" Command="{Binding Last12MonthsCommand}" />
+        </StackPanel>
+
+        <TextBlock Text="The start date must be on or before the end date."
+                   Foreground="#B3261E"
+                   IsVisible="{Binding !ExecuteCommand.CanExecute^}" />
+    </StackPanel>
+</UserControl>

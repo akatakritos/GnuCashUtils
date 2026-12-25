@@ -22,7 +22,7 @@ public class ExecuteInvestmentReportHandler(IDbConnectionFactory db)
 {
     public async Task<InvestmentReportData> Handle(ExecuteInvestmentReport request, CancellationToken cancellationToken)
     {
-        var (splits, accounts, prices) = await Task.Run(Load, cancellationToken);
+        var (splits, accounts, prices) = await Task.Run(() => Load(db), cancellationToken);
 
         var data = InvestmentReportBuilder.Build(splits, accounts, prices, request.From, request.To ?? DateOnly.FromDateTime(DateTime.Today));
 
@@ -38,7 +38,8 @@ public class ExecuteInvestmentReportHandler(IDbConnectionFactory db)
         return data;
     }
 
-    private (List<FundSplit>, List<FundAccount>, PriceBook) Load()
+    /// <summary>Reads every fund split, fund account and price. Shared by the reports that work from this data.</summary>
+    public static (List<FundSplit>, List<FundAccount>, PriceBook) Load(IDbConnectionFactory db)
     {
         using var connection = db.GetConnection();
 
