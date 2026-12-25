@@ -1,0 +1,249 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:rules="clr-namespace:GnuCashUtils.Rules"
+             xmlns:local="clr-namespace:GnuCashUtils"
+             xmlns:controls="clr-namespace:GnuCashUtils.Core.Controls"
+             mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="600"
+             x:Class="GnuCashUtils.Rules.RulesScreen"
+             x:DataType="rules:RulesScreenViewModel"
+             Padding="8">
+
+    <DockPanel>
+        <!-- Toolbar -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0 0 0 6">
+            <controls:IconButton x:Name="AddRuleButton" LeadingIcon="{x:Static local:FontAwesomeIcons.Plus}"
+                                 Text="Add" Command="{Binding AddRuleCommand}" />
+            <controls:IconButton x:Name="DuplicateRuleButton" LeadingIcon="{x:Static local:FontAwesomeIcons.Copy}"
+                                 Text="Duplicate" Command="{Binding DuplicateRuleCommand}" />
+            <controls:IconButton x:Name="DeleteRuleButton" LeadingIcon="{x:Static local:FontAwesomeIcons.Trash}"
+                                 Text="Delete" Command="{Binding DeleteRuleCommand}" />
+            <controls:IconButton x:Name="MoveUpButton" LeadingIcon="{x:Static local:FontAwesomeIcons.ArrowUp}"
+                                 Text="Up" Command="{Binding MoveUpCommand}"
+                                 ToolTip.Tip="Rules run top to bottom: move up for higher priority" />
+            <controls:IconButton x:Name="MoveDownButton" LeadingIcon="{x:Static local:FontAwesomeIcons.ArrowDown}"
+                                 Text="Down" Command="{Binding MoveDownCommand}" />
+            <controls:IconButton x:Name="ReloadButton" LeadingIcon="{x:Static local:FontAwesomeIcons.ArrowsRotate}"
+                                 Text="Reload" Command="{Binding ReloadCommand}"
+                                 ToolTip.Tip="Discard edits and reload rules.yml" />
+            <controls:IconButton x:Name="SaveButton" Classes="accent"
+                                 LeadingIcon="{x:Static local:FontAwesomeIcons.FloppyDisk}"
+                                 Text="Save" Command="{Binding SaveCommand}" />
+            <TextBlock x:Name="DirtyText" Text="Unsaved changes" IsVisible="{Binding IsDirty}"
+                       VerticalAlignment="Center" FontStyle="Italic" />
+        </StackPanel>
+
+        <!-- Footer: status and reminders -->
+        <StackPanel DockPanel.Dock="Bottom" Margin="0 6 0 0" Spacing="2">
+            <TextBlock x:Name="DiskProblemsText" Text="{Binding DiskProblems}"
+                       IsVisible="{Binding DiskProblems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Foreground="Firebrick" TextWrapping="Wrap" />
+            <TextBlock x:Name="StatusText" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+            <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap" Text="Rules run top to bottom." />
+        </StackPanel>
+
+        <Grid ColumnDefinitions="3*,6,2*">
+            <!-- Rule list -->
+            <DataGrid x:Name="RulesGrid" Grid.Column="0"
+                      ItemsSource="{Binding Rules}"
+                      SelectedItem="{Binding SelectedRule}"
+                      IsReadOnly="True"
+                      CanUserReorderColumns="False"
+                      CanUserSortColumns="False"
+                      GridLinesVisibility="Horizontal"
+                      FontSize="12">
+                <DataGrid.Styles>
+                    <Style Selector="DataGridCell" x:DataType="rules:RuleItemViewModel">
+                        <Setter Property="Opacity" Value="{Binding Enabled, Converter={x:Static rules:EnabledToOpacityConverter.Instance}}" />
+                    </Style>
+                </DataGrid.Styles>
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="On" Width="44" CanUserResize="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="rules:RuleItemViewModel">
+                                <CheckBox IsChecked="{Binding Enabled}" MinWidth="0" HorizontalAlignment="Center"
+                                          ToolTip.Tip="Enable or disable this rule"
+                                          AutomationProperties.Name="{Binding Name, StringFormat='Enable {0}'}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="" Width="34" CanUserResize="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="rules:RuleItemViewModel">
+                                <Panel ToolTip.Tip="{Binding ProblemText}">
+                                    <TextBlock Text="⛔" IsVisible="{Binding HasErrors}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock Text="⚠" IsVisible="{Binding HasWarnings}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="DarkOrange" />
+                                </Panel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Name" Width="150">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="rules:RuleItemViewModel">
+                                <StackPanel VerticalAlignment="Center" ToolTip.Tip="{Binding Note}">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Note}" FontSize="10" Opacity="0.65" TextTrimming="CharacterEllipsis"
+                                               IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="When" Binding="{Binding WhenSummary}" Width="*" MinWidth="120" />
+                    <DataGridTextColumn Header="Then" Binding="{Binding ThenSummary}" Width="*" MinWidth="120" />
+                    <DataGridTextColumn Header="Stop" Binding="{Binding Stop, Converter={x:Static rules:StopToTextConverter.Instance}}" Width="76" />
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent" />
+
+            <!-- Editor tabs -->
+            <TabControl Grid.Column="2" x:Name="EditorTabs">
+                <TabControl.Styles>
+                    <Style Selector="TabItem">
+                        <Setter Property="FontSize" Value="14" />
+                        <Setter Property="Padding" Value="10 4" />
+                    </Style>
+                </TabControl.Styles>
+                <TabItem Header="Edit" x:Name="EditTab">
+                    <ScrollViewer>
+                        <StackPanel x:Name="EditForm" DataContext="{Binding SelectedRule}" x:DataType="rules:RuleItemViewModel"
+                                    Spacing="6" Margin="4 4 12 4">
+                            <TextBlock Text="Name" FontWeight="SemiBold" />
+                            <TextBox x:Name="NameBox" Text="{Binding Name}" />
+                            <TextBlock Text="Note" FontWeight="SemiBold" />
+                            <TextBox x:Name="NoteBox" Text="{Binding Note}" PlaceholderText="Why this rule exists (kept in rules.yml)" />
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <CheckBox x:Name="EnabledBox" Content="Enabled" IsChecked="{Binding Enabled}" />
+                                <CheckBox x:Name="StopBox" Content="Stop when it matches" IsChecked="{Binding Stop}"
+                                          ToolTip.Tip="Off: later rules still run and see the changed description" />
+                            </StackPanel>
+
+                            <TextBlock Text="When" FontWeight="SemiBold" Margin="0 6 0 0" />
+                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4" ColumnSpacing="8"
+                                  IsEnabled="{Binding IsWhenSimple}">
+                                <TextBlock Grid.Row="0" Text="Description (regex)" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="0" Grid.Column="1" x:Name="SimpleDescriptionBox" Text="{Binding SimpleDescription}"
+                                         PlaceholderText="QT|casey" />
+                                <TextBlock Grid.Row="1" Text="Amount less than" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="1" Grid.Column="1" x:Name="SimpleAmountLtBox" Text="{Binding SimpleAmountLt}" />
+                                <TextBlock Grid.Row="2" Text="Amount greater than" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="2" Grid.Column="1" x:Name="SimpleAmountGtBox" Text="{Binding SimpleAmountGt}" />
+                                <TextBlock Grid.Row="3" Text="Bank" VerticalAlignment="Center" />
+                                <AutoCompleteBox Grid.Row="3" Grid.Column="1" x:Name="SimpleBankBox" x:CompileBindings="False"
+                                                 Text="{Binding SimpleBank}"
+                                                 ItemsSource="{Binding $parent[UserControl].DataContext.BankNames}"
+                                                 MinimumPrefixLength="0" />
+                            </Grid>
+                            <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap"
+                                       Text="Amounts are as rules see them: positive is money spent. Anything more complex (all/any/not, between, several banks) is written as YAML below."
+                                       />
+                            <TextBox x:Name="WhenYamlBox" Text="{Binding WhenYaml}" AcceptsReturn="True" MinHeight="70" MaxHeight="160"
+                                     FontFamily="Menlo,Consolas,monospace" FontSize="12" TextWrapping="NoWrap" />
+                            <TextBlock x:Name="WhenSummaryText" Text="{Binding WhenSummary, StringFormat='Reads as: {0}'}" FontSize="11"
+                                       Opacity="0.8" TextWrapping="Wrap" />
+
+                            <TextBlock Text="Then" FontWeight="SemiBold" Margin="0 6 0 0" />
+                            <ItemsControl x:Name="ActionsList" ItemsSource="{Binding Actions}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="rules:RuleActionItemViewModel" x:CompileBindings="False">
+                                        <Grid ColumnDefinitions="130,*,Auto,Auto,Auto" Margin="0 0 0 4" ColumnSpacing="4">
+                                            <ComboBox Grid.Column="0" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}"
+                                                      HorizontalAlignment="Stretch" />
+                                            <AutoCompleteBox Grid.Column="1" IsVisible="{Binding IsAccount}" Text="{Binding Text}"
+                                                             ItemsSource="{Binding $parent[UserControl].DataContext.Accounts}"
+                                                             FilterMode="ContainsOrdinal" MinimumPrefixLength="0"
+                                                             ValueMemberBinding="{Binding FullName}" PlaceholderText="Expenses:Food:Groceries">
+                                                <AutoCompleteBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding FullName}" />
+                                                    </DataTemplate>
+                                                </AutoCompleteBox.ItemTemplate>
+                                            </AutoCompleteBox>
+                                            <TextBox Grid.Column="1" IsVisible="{Binding IsText}" Text="{Binding Text}" />
+                                            <CheckBox Grid.Column="1" IsVisible="{Binding IsIgnore}" Content="Leave this row out of the CSV"
+                                                      IsChecked="{Binding Ignore}" />
+                                            <Button Grid.Column="2" Content="▲" Padding="6 2" ToolTip.Tip="Move action up"
+                                                    Command="{Binding $parent[UserControl].DataContext.MoveActionUpCommand}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Grid.Column="3" Content="▼" Padding="6 2" ToolTip.Tip="Move action down"
+                                                    Command="{Binding $parent[UserControl].DataContext.MoveActionDownCommand}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Grid.Column="4" Content="✕" Padding="6 2" ToolTip.Tip="Remove action"
+                                                    Command="{Binding $parent[UserControl].DataContext.RemoveActionCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button x:Name="AddActionButton" Content="Add action" HorizontalAlignment="Left"
+                                    x:CompileBindings="False"
+                                    Command="{Binding $parent[UserControl].DataContext.AddActionCommand}" />
+
+                            <TextBlock x:Name="ProblemsText" Text="{Binding ProblemText}" Foreground="Firebrick" TextWrapping="Wrap"
+                                       IsVisible="{Binding ProblemText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Header="Test" x:Name="TestTab">
+                    <ScrollViewer>
+                        <StackPanel Spacing="6" Margin="4 4 12 4">
+                            <TextBlock TextWrapping="Wrap" FontSize="11" Opacity="0.8"
+                                       Text="Try a transaction against the rules as currently edited (saved or not)." />
+                            <TextBlock Text="Description" />
+                            <TextBox x:Name="TestDescriptionBox" Text="{Binding TestDescription}" />
+                            <TextBlock Text="Amount (positive is money spent)" />
+                            <TextBox x:Name="TestAmountBox" Text="{Binding TestAmount}" />
+                            <TextBlock Text="Bank (optional)" />
+                            <AutoCompleteBox x:Name="TestBankBox" Text="{Binding TestBank}" ItemsSource="{Binding BankNames}"
+                                             MinimumPrefixLength="0" />
+                            <TextBlock x:Name="TestMessageText" Text="{Binding TestMessage}" Foreground="Firebrick" TextWrapping="Wrap"
+                                       IsVisible="{Binding TestMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock x:Name="TestResultText" Text="{Binding TestResult}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <ItemsControl x:Name="TestTraceList" ItemsSource="{Binding TestTrace}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="rules:TraceLine">
+                                        <Grid ColumnDefinitions="76,Auto,*" ColumnSpacing="6" Margin="0 2">
+                                            <TextBlock Grid.Column="0" Text="{Binding Status}" FontWeight="SemiBold" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Rule}" FontWeight="SemiBold" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Detail}" TextWrapping="Wrap" Opacity="0.8" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Header="Preview CSV" x:Name="PreviewTab">
+                    <DockPanel Margin="4">
+                        <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0 0 0 6">
+                            <Button x:Name="ChooseCsvButton" Content="Choose bank CSV..." Click="ChooseCsvButton_Click" HorizontalAlignment="Left" />
+                            <TextBlock Text="{Binding PreviewFile}" FontSize="11" Opacity="0.7" TextTrimming="PrefixCharacterEllipsis" />
+                            <TextBlock x:Name="PreviewMessageText" Text="{Binding PreviewMessage}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Grid RowDefinitions="*,6,*">
+                            <DataGrid x:Name="PreviewStatsGrid" Grid.Row="0" ItemsSource="{Binding PreviewStats}"
+                                      SelectedItem="{Binding SelectedPreviewStat}" IsReadOnly="True" FontSize="12">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Rule" Binding="{Binding Rule}" Width="*" />
+                                    <DataGridTextColumn Header="Rows" Binding="{Binding Hits}" Width="64" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <DataGrid x:Name="PreviewRowsGrid" Grid.Row="2" ItemsSource="{Binding PreviewRows}" IsReadOnly="True" FontSize="12">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Date" Binding="{Binding Date, StringFormat='{}{0:yyyy-MM-dd}'}" Width="96" />
+                                    <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*" />
+                                    <DataGridTextColumn Header="Amount" Binding="{Binding Amount, StringFormat='{}{0:N2}'}" Width="84" />
+                                    <DataGridTextColumn Header="Result" Binding="{Binding Result}" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
+            </TabControl>
+        </Grid>
+    </DockPanel>
+</UserControl>

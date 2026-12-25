@@ -173,7 +173,10 @@ public class CategorizationScreenTests(ITestOutputHelper output)
         // Built by the view from WhenAnyValue(vm => vm.AccountTree), an [ObservableAsProperty]
         UiTestHelpers.PumpUntil(() => grid.ContextMenu != null);
 
-        var roots = grid.ContextMenu!.Items.OfType<MenuItem>().ToList();
+        // First entry is "Create rule from this row...", then a separator, then one entry per root account
+        var allItems = grid.ContextMenu!.Items.OfType<MenuItem>().ToList();
+        allItems[0].Header.Should().Be("Create rule from this row...");
+        var roots = allItems.Skip(1).ToList();
         roots.Select(m => m.Header).Should().Equal("Assets", "Expenses");
         roots[1].Items.OfType<MenuItem>().Select(m => m.Header).Should().Equal("Fuel", "Groceries");
     }

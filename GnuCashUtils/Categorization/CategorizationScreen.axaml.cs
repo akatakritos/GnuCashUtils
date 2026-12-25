@@ -54,6 +54,13 @@ public partial class CategorizationScreen : ReactiveUserControl<CategorizationSc
     private void BuildContextMenu(IReadOnlyCollection<Account> accountTree)
     {
         var contextMenu = new ContextMenu();
+        var createRule = new MenuItem { Header = "Create rule from this row..." };
+        createRule.Click += (_, _) =>
+        {
+            if (_contextMenuTargetRow is { } row) ViewModel!.CreateRuleFromRow(row);
+        };
+        contextMenu.Items.Add(createRule);
+        contextMenu.Items.Add(new Separator());
         foreach (var root in accountTree.OrderBy(a => a.Name))
             contextMenu.Items.Add(BuildMenuItem(root));
         CsvDataGrid.ContextMenu = contextMenu;

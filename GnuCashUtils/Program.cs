@@ -11,6 +11,7 @@ using GnuCashUtils.Reporting;
 using GnuCashUtils.Reporting.InvestmentReport;
 using GnuCashUtils.Reporting.TransactionReport;
 using GnuCashUtils.Reporting.ValueOverTime;
+using GnuCashUtils.Rules;
 using GnuCashUtils.Tagger;
 using Microsoft.Extensions.DependencyInjection;
 using ReactiveUI;
@@ -91,6 +92,10 @@ sealed class Program
         services.AddTransient<IReport, ValueOverTimeViewModel>();
         services.AddTransient<IViewFor<ValueOverTimeViewModel>, ValueOverTimeView>();
         
+        services.AddTransient<IViewFor<RulesScreenViewModel>, RulesScreen>();
+        services.AddTransient<RulesScreenViewModel>();
+        services.AddSingleton<IRuleDraftService, RuleDraftService>();
+
         services.AddSingleton<IToastService, ToastService>();
         services.AddSingleton<IAccountStore, AccountStore>();
         services.AddTransient<IClassifierBuilder, ClassifierBuilder>();

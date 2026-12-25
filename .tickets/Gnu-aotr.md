@@ -1,6 +1,6 @@
 ---
 id: Gnu-aotr
-status: open
+status: closed
 deps: [Gnu-2nfl]
 links: []
 created: 2026-12-25T04:35:29Z

@@ -33,6 +33,7 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
     private readonly IConfigService _configService;
     private readonly IClassifierBuilder _classifierBuilder;
     private readonly IRulesService _rulesService;
+    private readonly IRuleDraftService? _ruleDrafts;
 
     private BankConfig? _currentBankConfig;
 
@@ -55,7 +56,8 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
 
 
     public CategorizationScreenViewModel(IMediator? mediator = null, IConfigService? configService = null,
-        IAccountStore? store = null, IClassifierBuilder? classifierBuilder = null, IRulesService? rulesService = null)
+        IAccountStore? store = null, IClassifierBuilder? classifierBuilder = null, IRulesService? rulesService = null,
+        IRuleDraftService? ruleDrafts = null)
     {
         CsvFilePath = "";
         StatusMessage = "";
@@ -63,6 +65,7 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
         _mediator = mediator ?? Locator.Current.GetRequiredService<IMediator>();
         _classifierBuilder = classifierBuilder ?? Locator.Current.GetRequiredService<IClassifierBuilder>()!;
         _rulesService = rulesService ?? Locator.Current.GetRequiredService<IRulesService>();
+        _ruleDrafts = ruleDrafts ?? Locator.Current.GetService<IRuleDraftService>();
         store ??= Locator.Current.GetRequiredService<IAccountStore>();
 
         _accountsHelper = store.Accounts
@@ -231,6 +234,13 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
 
         foreach (var message in messages) await ShowError.Handle(message);
     }
+
+    /// <summary>
+    /// Starts a new rule in the rules editor from this row: its description (escaped, so it matches literally; trim it
+    /// down to the part that identifies the merchant) and the account chosen for it.
+    /// </summary>
+    public void CreateRuleFromRow(CategorizationRowViewModel row) =>
+        _ruleDrafts?.Request(new RuleDraft(Regex.Escape(row.Description), row.SelectedAccount?.FullName));
 
     public ViewModelActivator Activator { get; } = new();
 

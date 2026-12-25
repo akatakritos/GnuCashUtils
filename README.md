@@ -81,6 +81,24 @@ rules:
 - `rules.yml` is re-read when a CSV is loaded. If it is broken, the last good rules stay in use and the problems are shown when
   you open a CSV.
 
+##### Rules editor
+
+The **Rules** tool in the sidebar edits `rules.yml` without hand-writing YAML:
+
+- The list shows rules in priority order (top runs first). Use Up/Down to reorder, and Add, Duplicate and Delete to manage them.
+  Disabled rules are dimmed. Problems (bad regex, unknown bank, missing action) show inline and block saving.
+- The form edits one rule: name, note, enabled, stop, the `then` actions, and the `when` condition. The common condition shape
+  (description regex, amount below/above, one bank) has simple fields; anything more complex is edited as YAML in the box
+  below them, with a plain-English reading under it.
+- **Test** tries a description, amount and bank against the rules as currently edited and shows which rules fired, which were
+  skipped and why, and the final result.
+- **Preview CSV** runs the rules over a bank CSV and shows how many rows each rule caught, and which, which helps spot rules that
+  never fire or fire too often.
+- In the Categorization grid, right-click a row and choose *Create rule from this row...* to start a rule prefilled with its
+  description and account.
+- Saving rewrites `rules.yml`, so hand-written YAML comments are lost. Use a rule's Note for remarks instead. If the file
+  changes on disk while you have unsaved edits you are asked whether to reload.
+
 ### Tagger
 
 Allows you to add tags to transactions. These are stored in the `notes` field of the transaction. Search for transactions by

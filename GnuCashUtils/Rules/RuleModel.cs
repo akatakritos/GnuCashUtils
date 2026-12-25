@@ -74,8 +74,12 @@ public abstract record Leaf : Condition
 {
     public abstract string Key { get; }
 
-    /// <summary>Builds the predicate once per rules load (regexes are compiled here, not per row).</summary>
-    public abstract Func<RowContext, bool> Compile();
+    /// <summary>
+    /// Builds the predicate once per rules load (regexes are built here, not per row). Pass <paramref name="optimize"/>
+    /// false for throwaway evaluation, such as the editor re-running as you type: regex compilation to IL costs more
+    /// than it saves on a handful of rows.
+    /// </summary>
+    public abstract Func<RowContext, bool> Compile(bool optimize = true);
 
     /// <summary>Problems with this condition's values, as plain messages.</summary>
     public virtual IEnumerable<string> Validate(IReadOnlyCollection<string> knownBanks) => [];
@@ -87,9 +91,11 @@ public sealed record DescriptionCondition(string Pattern) : Leaf
 
     public override string Key => "description";
 
-    public override Func<RowContext, bool> Compile()
+    public override Func<RowContext, bool> Compile(bool optimize = true)
     {
-        var regex = new Regex(Pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled, MatchTimeout);
+        var options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+        if (optimize) options |= RegexOptions.Compiled;
+        var regex = new Regex(Pattern, options, MatchTimeout);
         return ctx =>
         {
             try
@@ -124,7 +130,7 @@ public abstract record AmountCondition : Leaf
 {
     public abstract bool Matches(decimal amount);
 
-    public override Func<RowContext, bool> Compile() => ctx => Matches(ctx.Amount);
+    public override Func<RowContext, bool> Compile(bool optimize = true) => ctx => Matches(ctx.Amount);
 }
 
 public sealed record AmountLessThan(decimal Value) : AmountCondition
@@ -172,7 +178,7 @@ public sealed record BankCondition(IReadOnlyList<string> Banks) : Leaf
 {
     public override string Key => "bank";
 
-    public override Func<RowContext, bool> Compile()
+    public override Func<RowContext, bool> Compile(bool optimize = true)
     {
         var banks = Banks.ToHashSet(StringComparer.OrdinalIgnoreCase);
         return ctx => ctx.Bank is not null && banks.Contains(ctx.Bank);

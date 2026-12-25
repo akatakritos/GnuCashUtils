@@ -25,6 +25,7 @@ public class CategorizationScreenViewModelTests
         public IAccountStore MockAccountStore = Substitute.For<IAccountStore>();
         public IClassifierBuilder MockClassifierBuilder = Substitute.For<IClassifierBuilder>();
         public IRulesService MockRulesService = Substitute.For<IRulesService>();
+        public IRuleDraftService MockRuleDrafts = Substitute.For<IRuleDraftService>();
 
         private LoadedRules _loadedRules = LoadedRules.None;
 
@@ -90,7 +91,7 @@ public class CategorizationScreenViewModelTests
                 .Returns(Task.FromResult(BuildClassifier()));
 
             var vm = new CategorizationScreenViewModel(MockMediator, MockConfigService, MockAccountStore,
-                MockClassifierBuilder, MockRulesService);
+                MockClassifierBuilder, MockRulesService, MockRuleDrafts);
             vm.ShowError.RegisterHandler(ctx => ctx.SetOutput(Unit.Default));
             vm.Activator.Activate();
             return vm;
@@ -423,5 +424,28 @@ public class CategorizationScreenViewModelTests
 
         messages.Should().ContainSingle().Which.Should().Contain("rules.yml").And.Contain("not a valid regex")
             .And.Contain("last valid rules");
+    }
+
+    [Fact]
+    public async Task CreateRuleFromRowAsksTheEditorForADraftWithTheRowsDescriptionAndAccount()
+    {
+        var vm = _fixture.BuildSubject();
+        await vm.LoadCsv(Fixtures.File("sample.csv"));
+        var row = vm.Rows.Single(r => r.Description == "Grocery Store");
+
+        vm.CreateRuleFromRow(row);
+
+        _fixture.MockRuleDrafts.Received(1).Request(new RuleDraft("Grocery\\ Store", "Expenses:Groceries"));
+    }
+
+    [Fact]
+    public async Task CreateRuleFromAnUncategorizedRowHasNoAccount()
+    {
+        var vm = _fixture.BuildSubject();
+        await vm.LoadCsv(Fixtures.File("sample.csv"));
+
+        vm.CreateRuleFromRow(vm.Rows.Single(r => r.Description == "Salary"));
+
+        _fixture.MockRuleDrafts.Received(1).Request(new RuleDraft("Salary", null));
     }
 }
