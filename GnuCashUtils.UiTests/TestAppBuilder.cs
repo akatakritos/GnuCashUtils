@@ -17,6 +17,15 @@ namespace GnuCashUtils.UiTests;
 /// </summary>
 public class TestAppBuilder
 {
+    static TestAppBuilder()
+    {
+        // Tests assert on currency text like "$4.97". CI runners use the invariant culture ("¤"), so pin en-US.
+        var us = new System.Globalization.CultureInfo("en-US");
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = us;
+        System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = us;
+        System.Globalization.CultureInfo.CurrentCulture = us;
+    }
+
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
         .UseSkia()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
