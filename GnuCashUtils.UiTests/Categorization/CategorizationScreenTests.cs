@@ -68,7 +68,9 @@ public class CategorizationScreenTests(ITestOutputHelper output)
 
         var rulesService = Substitute.For<IRulesService>();
         var parsedRules = RuleYaml.Parse(rulesYaml ?? "");
-        rulesService.CurrentRules.Returns(new LoadedRules(parsedRules.Rules, CompiledRules.Compile(parsedRules.Rules), parsedRules.Problems));
+        var loadedRules = new LoadedRules(parsedRules.Rules, CompiledRules.Compile(parsedRules.Rules), parsedRules.Problems);
+        rulesService.CurrentRules.Returns(loadedRules);
+        rulesService.Reload().Returns(loadedRules);
         var vm = new CategorizationScreenViewModel(_mediator, _configService, _accountStore, _classifierBuilder, rulesService);
         var screen = new CategorizationScreen { ViewModel = vm };
         var window = UiTestHelpers.ShowInWindow(screen);

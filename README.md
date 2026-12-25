@@ -48,8 +48,10 @@ It saves a CSV file in a format compatible with easily importing to GnuCash with
 
 #### Rules
 
-Rules categorize rows deterministically, ahead of the classifier. They live in `rules.yml` next to `config.yml`
-(see `GnuCashUtils/rules.yml.example` for a commented example). Each rule has a `when` condition and a list of `then` actions:
+Rules categorize rows deterministically, ahead of the classifier. They are stored in `rules.yml` next to `config.yml`.
+Each rule has a `when` condition and a list of `then` actions. The file is managed by the app's rules editor and is not
+meant to be edited by hand: there is no hand-editing support, and the app only re-reads it at the start of each
+categorization run. For reference, a rule looks like this:
 
 ```yaml
 rules:
@@ -66,22 +68,17 @@ rules:
   then:
   - type: set_account
     account: Expenses:Auto:Gas
-  - type: set_description
-    description: QuikTrip
 ```
-
-The file is written by the rules editor, so every condition and action carries an explicit `type`. You normally don't
-edit it by hand.
 
 - Rules run top to bottom. A matching rule applies its actions and, unless it says `stop: false`, ends evaluation. Rules
   with `stop: false` can clean up a description for the rules after them.
-- Conditions: `description` (regex), `amount` (`lt`, `lte`, `gt`, `gte`, `eq`, `between`), `bank` (names from `config.yml`),
+- Conditions: `description` (regex), amount (`amount_lt`, `amount_lte`, `amount_gt`, `amount_gte`, `amount_eq`, `amount_between`), `bank` (names from `config.yml`),
   combined with `all`, `any`, `not`.
 - Amounts are normalized by the bank's `sign_convention`: positive is money spent, negative is money received.
 - Actions: `set_account`, `set_description`, `set_memo`, `add_tag` (written to the transaction notes as `#[tag]`), `ignore`
   (leaves the row out of the saved CSV; it is dimmed in the grid).
 - If no rule sets an account, the classifier fills in as usual. The grid tooltip on the confidence column names the rule.
-- `rules.yml` is reloaded when it changes. If it is broken, the last good rules stay in use and the problems are shown when
+- `rules.yml` is re-read when a CSV is loaded. If it is broken, the last good rules stay in use and the problems are shown when
   you open a CSV.
 
 ### Tagger

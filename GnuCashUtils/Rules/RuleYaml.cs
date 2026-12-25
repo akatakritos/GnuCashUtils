@@ -72,7 +72,14 @@ public static class RuleYaml
     private static Condition ToCondition(ConditionDto dto) => dto.Type switch
     {
         "description" => new DescriptionCondition(Required(dto.Pattern, "description needs a 'pattern'")),
-        "amount" => new AmountCondition(dto.Lt, dto.Lte, dto.Gt, dto.Gte, dto.Eq, ToBetween(dto.Between)),
+        "amount_lt" => new AmountLessThan(Value(dto)),
+        "amount_lte" => new AmountAtMost(Value(dto)),
+        "amount_gt" => new AmountGreaterThan(Value(dto)),
+        "amount_gte" => new AmountAtLeast(Value(dto)),
+        "amount_eq" => new AmountEquals(Value(dto)),
+        "amount_between" => new AmountBetween(
+            dto.Min ?? throw new RuleFormatException("amount_between needs a 'min'"),
+            dto.Max ?? throw new RuleFormatException("amount_between needs a 'max'")),
         "bank" => new BankCondition(dto.Banks ?? throw new RuleFormatException("bank needs 'banks'")),
         "all" => new AllCondition(Children(dto)),
         "any" => new AnyCondition(Children(dto)),
@@ -83,12 +90,8 @@ public static class RuleYaml
     private static List<Condition> Children(ConditionDto dto) =>
         (dto.Conditions ?? throw new RuleFormatException($"{dto.Type} needs 'conditions'")).Select(ToCondition).ToList();
 
-    private static (decimal, decimal)? ToBetween(List<decimal>? between) => between switch
-    {
-        null => null,
-        [var low, var high] => (low, high),
-        _ => throw new RuleFormatException("amount 'between' needs exactly two numbers"),
-    };
+    private static decimal Value(ConditionDto dto) =>
+        dto.Value ?? throw new RuleFormatException($"{dto.Type} needs a 'value'");
 
     private static RuleAction ToAction(ActionDto dto) => dto.Type switch
     {
@@ -118,11 +121,12 @@ public static class RuleYaml
     private static ConditionDto ToDto(Condition condition) => condition switch
     {
         DescriptionCondition d => new ConditionDto { Type = d.Key, Pattern = d.Pattern },
-        AmountCondition a => new ConditionDto
-        {
-            Type = a.Key, Lt = a.Lt, Lte = a.Lte, Gt = a.Gt, Gte = a.Gte, Eq = a.Eq,
-            Between = a.Between is { } b ? [b.Min, b.Max] : null,
-        },
+        AmountBetween a => new ConditionDto { Type = a.Key, Min = a.Min, Max = a.Max },
+        AmountLessThan a => new ConditionDto { Type = a.Key, Value = a.Value },
+        AmountAtMost a => new ConditionDto { Type = a.Key, Value = a.Value },
+        AmountGreaterThan a => new ConditionDto { Type = a.Key, Value = a.Value },
+        AmountAtLeast a => new ConditionDto { Type = a.Key, Value = a.Value },
+        AmountEquals a => new ConditionDto { Type = a.Key, Value = a.Value },
         BankCondition b => new ConditionDto { Type = b.Key, Banks = b.Banks.ToList() },
         AllCondition all => new ConditionDto { Type = "all", Conditions = all.Conditions.Select(ToDto).ToList() },
         AnyCondition any => new ConditionDto { Type = "any", Conditions = any.Conditions.Select(ToDto).ToList() },
@@ -166,12 +170,9 @@ public sealed class ConditionDto
 {
     public string? Type { get; set; }
     public string? Pattern { get; set; }
-    public decimal? Lt { get; set; }
-    public decimal? Lte { get; set; }
-    public decimal? Gt { get; set; }
-    public decimal? Gte { get; set; }
-    public decimal? Eq { get; set; }
-    public List<decimal>? Between { get; set; }
+    public decimal? Value { get; set; }
+    public decimal? Min { get; set; }
+    public decimal? Max { get; set; }
     public List<string>? Banks { get; set; }
     public List<ConditionDto>? Conditions { get; set; }
     public ConditionDto? Condition { get; set; }

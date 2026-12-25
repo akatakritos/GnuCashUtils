@@ -78,6 +78,7 @@ public class CategorizationScreenViewModelTests
 
             MockConfigService.CurrentConfig.Returns(AppConfig);
             MockRulesService.CurrentRules.Returns(_ => _loadedRules);
+            MockRulesService.Reload().Returns(_ => _loadedRules);
 
             Accounts.AddOrUpdate(SampleAccounts);
             MockAccountStore.Accounts.Returns(Accounts);
@@ -389,8 +390,8 @@ public class CategorizationScreenViewModelTests
             rules:
             - name: big spend
               when:
-                type: amount
-                gt: 50
+                type: amount_gt
+                value: 50
               then:
               - type: set_account
                 account: Expenses:Groceries

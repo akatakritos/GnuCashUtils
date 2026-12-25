@@ -1,4 +1,3 @@
-using System.Reactive.Linq;
 using AwesomeAssertions;
 using GnuCashUtils.Core;
 using GnuCashUtils.Rules;
@@ -22,25 +21,13 @@ public class RulesServiceTests : IDisposable
     {
         var config = Substitute.For<IConfigService>();
         config.CurrentConfig.Returns(_appConfig);
-        config.Config.Returns(Observable.Never<AppConfig>());
         return new RulesService(config, RulesPath);
-    }
-
-    private static async Task<bool> Eventually(Func<bool> condition)
-    {
-        for (var i = 0; i < 100; i++)
-        {
-            if (condition()) return true;
-            await Task.Delay(50);
-        }
-
-        return condition();
     }
 
     [Fact]
     public void AMissingFileMeansNoRules()
     {
-        using var svc = Build();
+        var svc = Build();
 
         svc.CurrentRules.Rules.Should().BeEmpty();
         svc.CurrentRules.Problems.Should().BeEmpty();
@@ -51,7 +38,7 @@ public class RulesServiceTests : IDisposable
     {
         File.WriteAllText(RulesPath, PortedRules);
 
-        using var svc = Build();
+        var svc = Build();
 
         svc.CurrentRules.Rules.Select(r => r.Name).Should().Equal("gas snack", "QuikTrip gas");
         svc.CurrentRules.Problems.Should().BeEmpty();
@@ -59,22 +46,11 @@ public class RulesServiceTests : IDisposable
     }
 
     [Fact]
-    public void ObservableEmitsTheCurrentValueOnSubscribe()
-    {
-        File.WriteAllText(RulesPath, PortedRules);
-        using var svc = Build();
-
-        var first = svc.Rules.Take(1).Wait();
-
-        first.Rules.Should().HaveCount(2);
-    }
-
-    [Fact]
     public void MalformedYamlOnFirstLoadGivesNoRulesAndAProblemWithoutThrowing()
     {
         File.WriteAllText(RulesPath, "rules:\n  - name: [oops\n");
 
-        using var svc = Build();
+        var svc = Build();
 
         svc.CurrentRules.Rules.Should().BeEmpty();
         svc.CurrentRules.HasErrors.Should().BeTrue();
@@ -86,7 +62,7 @@ public class RulesServiceTests : IDisposable
     {
         File.WriteAllText(RulesPath, "rules:\n  - name: r\n    colour: red\n    when: { type: description, pattern: x }\n    then: [ { type: set_account, account: A } ]\n");
 
-        using var svc = Build();
+        var svc = Build();
 
         svc.CurrentRules.HasErrors.Should().BeTrue();
         svc.CurrentRules.Problems.Should().Contain(p => p.Message.Contains("colour"));
@@ -97,38 +73,10 @@ public class RulesServiceTests : IDisposable
     {
         File.WriteAllText(RulesPath, "rules:\n  - name: r\n    when: { type: bank, banks: [Nowhere] }\n    then: [ { type: set_account, account: A } ]\n");
 
-        using var svc = Build();
+        var svc = Build();
 
         svc.CurrentRules.Rules.Should().BeEmpty();
         svc.CurrentRules.Problems.Should().Contain(p => p.Message.Contains("unknown bank 'Nowhere'"));
-    }
-
-    [Fact]
-    public void WarningsDoNotRejectTheFile()
-    {
-        File.WriteAllText(RulesPath, """
-            rules:
-            - name: a
-              when:
-                type: description
-                pattern: QT
-              then:
-              - type: set_account
-                account: A
-            - name: b
-              when:
-                type: description
-                pattern: QT
-              then:
-              - type: set_account
-                account: B
-            """);
-
-        using var svc = Build();
-
-        svc.CurrentRules.Rules.Should().HaveCount(2);
-        svc.CurrentRules.HasErrors.Should().BeFalse();
-        svc.CurrentRules.Problems.Should().ContainSingle();
     }
 
     [Fact]
@@ -146,44 +94,31 @@ public class RulesServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ItReloadsWhenTheFileChangesAndKeepsLastGoodWhenItBreaks()
+    public void ReloadPicksUpEditsAndKeepsLastGoodWhenTheFileBreaks()
     {
         File.WriteAllText(RulesPath, PortedRules);
-        using var svc = Build();
+        var svc = Build();
         svc.CurrentRules.Rules.Should().HaveCount(2);
 
-        File.WriteAllText(RulesPath, "rules:\n  - name: only\n    when: { type: description, pattern: x }\n    then: [ { type: set_account, account: A } ]\n");
-        (await Eventually(() => svc.CurrentRules.Rules.Count == 1)).Should().BeTrue("a valid edit is picked up");
+        File.WriteAllText(RulesPath, RuleYaml.Serialize(ParseRules(PortedRules).Take(1)));
+        svc.Reload().Rules.Should().HaveCount(1, "a valid edit is picked up");
 
         File.WriteAllText(RulesPath, "rules:\n  - name: [broken\n");
-        (await Eventually(() => svc.CurrentRules.HasErrors)).Should().BeTrue("a broken edit is reported");
-        svc.CurrentRules.Rules.Select(r => r.Name).Should().Equal("only");
+        svc.Reload().HasErrors.Should().BeTrue("a broken edit is reported");
+        svc.CurrentRules.Rules.Should().HaveCount(1);
 
         File.WriteAllText(RulesPath, PortedRules);
-        (await Eventually(() => svc.CurrentRules.Rules.Count == 2 && !svc.CurrentRules.HasErrors)).Should().BeTrue("fixing it recovers");
+        svc.Reload().Rules.Should().HaveCount(2, "fixing it recovers");
     }
 
     [Fact]
-    public async Task ItNoticesTheFileBeingCreatedAfterStartup()
+    public void ReloadNoticesTheFileBeingCreatedAfterStartup()
     {
-        using var svc = Build();
+        var svc = Build();
         svc.CurrentRules.Rules.Should().BeEmpty();
 
         File.WriteAllText(RulesPath, PortedRules);
 
-        (await Eventually(() => svc.CurrentRules.Rules.Count == 2)).Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task ItNoticesAtomicReplaceByRename()
-    {
-        File.WriteAllText(RulesPath, PortedRules);
-        using var svc = Build();
-
-        var temp = RulesPath + ".tmp";
-        File.WriteAllText(temp, RuleYaml.Serialize(ParseRules(PortedRules).Take(1)));
-        File.Move(temp, RulesPath, overwrite: true);
-
-        (await Eventually(() => svc.CurrentRules.Rules.Count == 1)).Should().BeTrue();
+        svc.Reload().Rules.Should().HaveCount(2);
     }
 }

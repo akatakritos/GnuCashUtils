@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reactive.Linq;
-using System.Reactive.Subjects;
 using GnuCashUtils.Core;
 using Serilog;
 
@@ -25,14 +23,18 @@ public sealed record LoadedRules(
 
 public interface IRulesService
 {
-    IObservable<LoadedRules> Rules { get; }
+    /// <summary>The rules as of the last <see cref="Reload"/>.</summary>
     LoadedRules CurrentRules { get; }
+
+    /// <summary>Re-reads rules.yml. A bad file keeps the last good rules and reports the problems.</summary>
+    LoadedRules Reload();
 }
 
 /// <summary>
-/// Owns rules.yml (next to config.yml) and reloads it when it changes on disk. Never throws on bad content.
+/// Owns rules.yml (next to config.yml). The app writes the file, so there is no file watching: <see cref="Reload"/>
+/// re-reads it (the categorizer does this at the start of each run). Never throws on bad content.
 /// </summary>
-public sealed class RulesService : IRulesService, IDisposable
+public sealed class RulesService : IRulesService
 {
     private static readonly ILogger _log = Log.ForContext<RulesService>();
 
@@ -40,13 +42,8 @@ public sealed class RulesService : IRulesService, IDisposable
 
     private readonly string _path;
     private readonly IConfigService _config;
-    private readonly BehaviorSubject<LoadedRules> _rules;
-    private readonly FileSystemWatcher? _watcher;
-    private readonly IDisposable _subscriptions;
-    private readonly object _gate = new();
 
-    public IObservable<LoadedRules> Rules => _rules;
-    public LoadedRules CurrentRules => _rules.Value;
+    public LoadedRules CurrentRules { get; private set; }
 
     public static string DefaultPath() => Path.Combine(ConfigService.ResolveConfigDir(), FileName);
 
@@ -54,59 +51,10 @@ public sealed class RulesService : IRulesService, IDisposable
     {
         _config = config;
         _path = path ?? DefaultPath();
-        _rules = new BehaviorSubject<LoadedRules>(Load(_path, config.CurrentConfig, LoadedRules.None));
-
-        var triggers = new List<IObservable<object>>();
-
-        // Resolve symlinks so the watcher sees changes to the real file, not just the link entry
-        var resolvedPath = TryResolve(_path);
-        var dir = Path.GetDirectoryName(resolvedPath);
-        var file = Path.GetFileName(resolvedPath);
-        if (dir != null && Directory.Exists(dir))
-        {
-            // Watch the directory so the file appearing, being replaced by rename (atomic save) or deleted is noticed too
-            _watcher = new FileSystemWatcher(dir, file)
-            {
-                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime | NotifyFilters.Size,
-                EnableRaisingEvents = true
-            };
-            triggers.Add(Observable.FromEventPattern<FileSystemEventHandler, FileSystemEventArgs>(
-                h => _watcher.Changed += h, h => _watcher.Changed -= h).Select(_ => (object)1));
-            triggers.Add(Observable.FromEventPattern<FileSystemEventHandler, FileSystemEventArgs>(
-                h => _watcher.Created += h, h => _watcher.Created -= h).Select(_ => (object)1));
-            triggers.Add(Observable.FromEventPattern<FileSystemEventHandler, FileSystemEventArgs>(
-                h => _watcher.Deleted += h, h => _watcher.Deleted -= h).Select(_ => (object)1));
-            triggers.Add(Observable.FromEventPattern<RenamedEventHandler, RenamedEventArgs>(
-                h => _watcher.Renamed += h, h => _watcher.Renamed -= h).Select(_ => (object)1));
-        }
-
-        // Bank names are validated against config.yml, so a config change can change the verdict
-        triggers.Add(config.Config.Skip(1).Select(_ => (object)1));
-
-        _subscriptions = triggers.Merge()
-            .Throttle(TimeSpan.FromMilliseconds(300))
-            .Subscribe(_ => Reload(), ex => _log.Error(ex, "Watching {Path} failed", _path));
+        CurrentRules = Load(_path, config.CurrentConfig, LoadedRules.None);
     }
 
-    private void Reload()
-    {
-        lock (_gate)
-        {
-            _rules.OnNext(Load(_path, _config.CurrentConfig, _rules.Value));
-        }
-    }
-
-    private static string TryResolve(string path)
-    {
-        try
-        {
-            return File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path;
-        }
-        catch (IOException)
-        {
-            return path;
-        }
-    }
+    public LoadedRules Reload() => CurrentRules = Load(_path, _config.CurrentConfig, CurrentRules);
 
     /// <summary>Loads and validates a rules file. Never throws.</summary>
     public static LoadedRules Load(string path, AppConfig config, LoadedRules lastGood)
@@ -146,12 +94,5 @@ public sealed class RulesService : IRulesService, IDisposable
     {
         foreach (var problem in problems) _log.Error("{Path}: {Problem}", path, problem.ToString());
         return lastGood with { Problems = problems };
-    }
-
-    public void Dispose()
-    {
-        _subscriptions.Dispose();
-        _watcher?.Dispose();
-        _rules.Dispose();
     }
 }

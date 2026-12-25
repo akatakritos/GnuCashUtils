@@ -69,7 +69,7 @@ public sealed record RuleProblem(ProblemSeverity Severity, string? Rule, string 
 
 public abstract record Condition;
 
-/// <summary>A condition on a single field. Each leaf type owns its YAML key; see <see cref="RuleVocabulary"/>.</summary>
+/// <summary>A condition on a single field. Each leaf type owns its YAML <c>type</c>.</summary>
 public abstract record Leaf : Condition
 {
     public abstract string Key { get; }
@@ -119,33 +119,53 @@ public sealed record DescriptionCondition(string Pattern) : Leaf
     }
 }
 
-public sealed record AmountCondition(
-    decimal? Lt = null,
-    decimal? Lte = null,
-    decimal? Gt = null,
-    decimal? Gte = null,
-    decimal? Eq = null,
-    (decimal Min, decimal Max)? Between = null) : Leaf
+/// <summary>A comparison of the (sign-normalized) amount. One subclass per comparison.</summary>
+public abstract record AmountCondition : Leaf
 {
-    public override string Key => "amount";
+    public abstract bool Matches(decimal amount);
 
     public override Func<RowContext, bool> Compile() => ctx => Matches(ctx.Amount);
+}
+
+public sealed record AmountLessThan(decimal Value) : AmountCondition
+{
+    public override string Key => "amount_lt";
+    public override bool Matches(decimal amount) => amount < Value;
+}
+
+public sealed record AmountAtMost(decimal Value) : AmountCondition
+{
+    public override string Key => "amount_lte";
+    public override bool Matches(decimal amount) => amount <= Value;
+}
+
+public sealed record AmountGreaterThan(decimal Value) : AmountCondition
+{
+    public override string Key => "amount_gt";
+    public override bool Matches(decimal amount) => amount > Value;
+}
+
+public sealed record AmountAtLeast(decimal Value) : AmountCondition
+{
+    public override string Key => "amount_gte";
+    public override bool Matches(decimal amount) => amount >= Value;
+}
+
+public sealed record AmountEquals(decimal Value) : AmountCondition
+{
+    public override string Key => "amount_eq";
+    public override bool Matches(decimal amount) => amount == Value;
+}
+
+public sealed record AmountBetween(decimal Min, decimal Max) : AmountCondition
+{
+    public override string Key => "amount_between";
+    public override bool Matches(decimal amount) => amount >= Min && amount <= Max;
 
     public override IEnumerable<string> Validate(IReadOnlyCollection<string> knownBanks)
     {
-        if (Lt is null && Lte is null && Gt is null && Gte is null && Eq is null && Between is null)
-            yield return "amount needs at least one of lt, lte, gt, gte, eq, between";
-        if (Between is { } b && b.Min > b.Max)
-            yield return $"amount between [{b.Min}, {b.Max}] has its bounds reversed";
+        if (Min > Max) yield return $"amount between [{Min}, {Max}] has its bounds reversed";
     }
-
-    public bool Matches(decimal amount) =>
-        (Lt is not { } lt || amount < lt)
-        && (Lte is not { } lte || amount <= lte)
-        && (Gt is not { } gt || amount > gt)
-        && (Gte is not { } gte || amount >= gte)
-        && (Eq is not { } eq || amount == eq)
-        && (Between is not { } b || (amount >= b.Min && amount <= b.Max));
 }
 
 public sealed record BankCondition(IReadOnlyList<string> Banks) : Leaf

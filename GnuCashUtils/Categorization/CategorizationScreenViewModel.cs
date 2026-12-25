@@ -146,7 +146,7 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
         var account = Accounts.FirstOrDefault(a => a.FullName == bankConfig.Account);
         if (account is null) throw new InvalidOperationException($"Account '{bankConfig.Account}' not found.");
 
-        var loadedRules = _rulesService.CurrentRules;
+        var loadedRules = _rulesService.Reload();
         await ReportRuleProblems(loadedRules);
 
         NaiveBayesianClassifier classifier;

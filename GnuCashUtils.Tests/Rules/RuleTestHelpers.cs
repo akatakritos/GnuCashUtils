@@ -24,7 +24,12 @@ public static class RuleTestHelpers
     public static string Dump(Condition c) => c switch
     {
         DescriptionCondition d => $"desc({d.Pattern})",
-        AmountCondition a => $"amount({a.Lt},{a.Lte},{a.Gt},{a.Gte},{a.Eq},{a.Between})",
+        AmountBetween a => $"{a.Key}({a.Min},{a.Max})",
+        AmountLessThan a => $"{a.Key}({a.Value})",
+        AmountAtMost a => $"{a.Key}({a.Value})",
+        AmountGreaterThan a => $"{a.Key}({a.Value})",
+        AmountAtLeast a => $"{a.Key}({a.Value})",
+        AmountEquals a => $"{a.Key}({a.Value})",
         BankCondition b => $"bank({string.Join(",", b.Banks)})",
         AllCondition x => $"all[{string.Join(",", x.Conditions.Select(Dump))}]",
         AnyCondition x => $"any[{string.Join(",", x.Conditions.Select(Dump))}]",
@@ -41,8 +46,8 @@ public static class RuleTestHelpers
             conditions:
             - type: description
               pattern: QT|casey
-            - type: amount
-              lt: 10
+            - type: amount_lt
+              value: 10
           then:
           - type: set_account
             account: Expenses:Dining:Quick Service

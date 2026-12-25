@@ -39,21 +39,21 @@ public class RuleEngineTests
     }
 
     [Theory]
-    [InlineData("{ type: amount, lt: 10 }", 9.99, true)]
-    [InlineData("{ type: amount, lt: 10 }", 10, false)]
-    [InlineData("{ type: amount, lte: 10 }", 10, true)]
-    [InlineData("{ type: amount, gt: 10 }", 10, false)]
-    [InlineData("{ type: amount, gt: 10 }", 10.01, true)]
-    [InlineData("{ type: amount, gte: 10 }", 10, true)]
-    [InlineData("{ type: amount, eq: 10 }", 10, true)]
-    [InlineData("{ type: amount, eq: 10 }", 10.5, false)]
-    [InlineData("{ type: amount, eq: 10 }", 10, true)]
-    [InlineData("{ type: amount, between: [5, 15] }", 5, true)]
-    [InlineData("{ type: amount, between: [5, 15] }", 15, true)]
-    [InlineData("{ type: amount, between: [5, 15] }", 15.01, false)]
-    [InlineData("{ type: amount, gt: 5, lt: 15 }", 10, true)]
-    [InlineData("{ type: amount, gt: 5, lt: 15 }", 20, false)]
-    [InlineData("{ type: amount, lt: 0 }", -3, true)]
+    [InlineData("{ type: amount_lt, value: 10 }", 9.99, true)]
+    [InlineData("{ type: amount_lt, value: 10 }", 10, false)]
+    [InlineData("{ type: amount_lte, value: 10 }", 10, true)]
+    [InlineData("{ type: amount_gt, value: 10 }", 10, false)]
+    [InlineData("{ type: amount_gt, value: 10 }", 10.01, true)]
+    [InlineData("{ type: amount_gte, value: 10 }", 10, true)]
+    [InlineData("{ type: amount_eq, value: 10 }", 10, true)]
+    [InlineData("{ type: amount_eq, value: 10 }", 10.5, false)]
+    [InlineData("{ type: amount_eq, value: 10 }", 10, true)]
+    [InlineData("{ type: amount_between, min: 5, max: 15 }", 5, true)]
+    [InlineData("{ type: amount_between, min: 5, max: 15 }", 15, true)]
+    [InlineData("{ type: amount_between, min: 5, max: 15 }", 15.01, false)]
+    [InlineData("{ type: all, conditions: [ { type: amount_gt, value: 5 }, { type: amount_lt, value: 15 } ] }", 10, true)]
+    [InlineData("{ type: all, conditions: [ { type: amount_gt, value: 5 }, { type: amount_lt, value: 15 } ] }", 20, false)]
+    [InlineData("{ type: amount_lt, value: 0 }", -3, true)]
     public void AmountOperators(string when, double amount, bool expected)
         => Matches(when, "anything", (decimal)amount).Should().Be(expected);
 
@@ -79,7 +79,7 @@ public class RuleEngineTests
     [Fact]
     public void APlainMapIsAnImplicitAll()
     {
-        const string when = "{ type: all, conditions: [ { type: description, pattern: QT }, { type: amount, lt: 10 }, { type: bank, banks: [Discover] } ] }";
+        const string when = "{ type: all, conditions: [ { type: description, pattern: QT }, { type: amount_lt, value: 10 }, { type: bank, banks: [Discover] } ] }";
         Matches(when, "QT", 5, "Discover").Should().BeTrue();
         Matches(when, "QT", 50, "Discover").Should().BeFalse();
         Matches(when, "QT", 5, "Chase").Should().BeFalse();
@@ -90,7 +90,7 @@ public class RuleEngineTests
     public void AllAnyAndNotNestFreely()
     {
         const string when = """
-            { type: all, conditions: [ { type: bank, banks: [Discover] }, { type: description, pattern: "^Amazon$" }, { type: any, conditions: [ { type: amount, gt: 100 }, { type: description, pattern: PRIME } ] } ] }
+            { type: all, conditions: [ { type: bank, banks: [Discover] }, { type: description, pattern: "^Amazon$" }, { type: any, conditions: [ { type: amount_gt, value: 100 }, { type: description, pattern: PRIME } ] } ] }
             """;
         // description can only be exactly Amazon so PRIME inside Any can never help; amount decides
         Matches(when, "Amazon", 150, "Discover").Should().BeTrue();

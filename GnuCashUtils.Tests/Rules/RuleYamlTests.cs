@@ -14,8 +14,8 @@ public class RuleYamlTests
             conditions:
             - type: description
               pattern: QT|casey
-            - type: amount
-              lt: 10
+            - type: amount_lt
+              value: 10
           then:
           - type: set_account
             account: Expenses:Dining:Quick Service
@@ -55,8 +55,8 @@ public class RuleYamlTests
               pattern: ^Amazon$
             - type: any
               conditions:
-              - type: amount
-                gt: 100
+              - type: amount_gt
+                value: 100
               - type: description
                 pattern: PRIME
           then:
@@ -80,7 +80,7 @@ public class RuleYamlTests
         var rules = ParseRules(FullExample);
 
         rules.Select(r => r.Name).Should().Equal("gas snack", "QuikTrip gas", "clean Amazon", "Amazon on Discover", "card payment");
-        Dump(rules[0].When).Should().Be("all[desc(QT|casey),amount(10,,,,,)]");
+        Dump(rules[0].When).Should().Be("all[desc(QT|casey),amount_lt(10)]");
         rules[0].Stop.Should().BeTrue();
         rules[0].Enabled.Should().BeTrue();
 
@@ -120,10 +120,9 @@ public class RuleYamlTests
                   banks:
                   - Discover
                   - Chase
-                - type: amount
-                  between:
-                  - 5
-                  - 15.5
+                - type: amount_between
+                  min: 5
+                  max: 15.5
               then:
               - type: set_account
                 account: A
@@ -131,7 +130,7 @@ public class RuleYamlTests
 
         var all = rule.When.Should().BeOfType<AllCondition>().Subject;
         all.Conditions[0].Should().BeOfType<BankCondition>().Which.Banks.Should().Equal("Discover", "Chase");
-        all.Conditions[1].Should().Be(new AmountCondition(Between: (5m, 15.5m)));
+        all.Conditions[1].Should().Be(new AmountBetween(5m, 15.5m));
     }
 
     [Fact]
@@ -159,7 +158,8 @@ public class RuleYamlTests
     [InlineData("rules:\n  - name: r\n    when: { type: description, pattern: x }\n" + Then + "    colour: red\n", "colour")]
     [InlineData("rules:\n  - name: r\n    when: { type: merchant }\n" + Then, "unknown condition type 'merchant'")]
     [InlineData("rules:\n  - name: r\n    when: { type: description, pattern: x }\n    then: [ { type: frobnicate } ]\n", "unknown action type 'frobnicate'")]
-    [InlineData("rules:\n  - name: r\n    when: { type: amount, between: [1] }\n" + Then, "exactly two numbers")]
+    [InlineData("rules:\n  - name: r\n    when: { type: amount_between, min: 1 }\n" + Then, "needs a 'max'")]
+    [InlineData("rules:\n  - name: r\n    when: { type: amount_lt }\n" + Then, "needs a 'value'")]
     [InlineData("rules:\n  - name: r\n    when: { type: description }\n" + Then, "needs a 'pattern'")]
     [InlineData("rules:\n  - when: { type: description, pattern: x }\n" + Then, "has no name")]
     [InlineData("rules:\n  - name: r\n" + Then, "missing 'when'")]
@@ -232,7 +232,7 @@ public class RuleYamlTests
         var rule = new Rule("everything",
             new AllCondition([
                 new DescriptionCondition("QT|casey"),
-                new AmountCondition(Lt: 1, Lte: 2, Gt: 3, Gte: 4, Eq: 5.25m, Between: (6, 7)),
+                new AmountLessThan(1), new AmountAtMost(2), new AmountGreaterThan(3), new AmountAtLeast(4), new AmountEquals(5.25m), new AmountBetween(6, 7),
                 new BankCondition(["Discover", "Chase"]),
                 new NotCondition(new AnyCondition([new BankCondition(["X"]), new DescriptionCondition("y")])),
             ]),
@@ -242,7 +242,7 @@ public class RuleYamlTests
         var parsed = ParseRules(RuleYaml.Serialize([rule]));
 
         Dump(parsed).Should().Be(Dump(rule));
-        Dump(parsed[0].When).Should().Contain("amount(1,2,3,4,5.25,(6, 7))");
+        Dump(parsed[0].When).Should().Contain("amount_lt(1),amount_lte(2),amount_gt(3),amount_gte(4),amount_eq(5.25),amount_between(6,7)");
     }
 
     [Fact]
