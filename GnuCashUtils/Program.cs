@@ -8,6 +8,7 @@ using GnuCashUtils.Core;
 using GnuCashUtils.Core.Toasts;
 using GnuCashUtils.Prices;
 using GnuCashUtils.Reporting;
+using GnuCashUtils.Reporting.InvestmentReport;
 using GnuCashUtils.Reporting.TransactionReport;
 using GnuCashUtils.Tagger;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,6 +85,8 @@ sealed class Program
 
         services.AddTransient<IReport, TransactionReportViewModel>();
         services.AddTransient<IViewFor<TransactionReportViewModel>, TransactionReport>();
+        services.AddTransient<IReport, InvestmentReportViewModel>();
+        services.AddTransient<IViewFor<InvestmentReportViewModel>, InvestmentReportView>();
         
         services.AddSingleton<IToastService, ToastService>();
         services.AddSingleton<IAccountStore, AccountStore>();
