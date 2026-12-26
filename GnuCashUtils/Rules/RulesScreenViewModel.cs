@@ -30,7 +30,7 @@ public partial class RulesScreenViewModel : ViewModelBase
     private readonly IToastService _toasts;
 
     private string _savedYaml = "";
-    private HashSet<string> _accountNames = [];
+    private readonly RuleRowContext _rowContext;
     private bool _loading;
 
     public ObservableCollection<RuleRowViewModel> Rules { get; } = [];
@@ -66,6 +66,11 @@ public partial class RulesScreenViewModel : ViewModelBase
         _configService = configService;
         _toasts = toasts;
 
+        _rowContext = new RuleRowContext(configService.CurrentConfig.Banks.Select(b => b.Name).ToList())
+        {
+            IsNameUnique = row => Rules.Count(r => string.Equals(r.Name.Trim(), row.Name.Trim(), StringComparison.OrdinalIgnoreCase)) <= 1,
+        };
+
         BankChoices = new[] { "" }.Concat(configService.CurrentConfig.Banks.Select(b => b.Name)).ToList();
 
         _accountsHelper = store.Accounts
@@ -76,8 +81,7 @@ public partial class RulesScreenViewModel : ViewModelBase
 
         this.WhenAnyValue(x => x.Accounts).Subscribe(accounts =>
         {
-            _accountNames = accounts.Select(a => a.FullName).ToHashSet();
-            Revalidate();
+            _rowContext.AccountNames.OnNext(accounts.Select(a => a.FullName).ToHashSet());
         });
 
         var hasSelection = this.WhenAnyValue(x => x.SelectedRule).Select(r => r is not null);
@@ -103,11 +107,18 @@ public partial class RulesScreenViewModel : ViewModelBase
         {
             if (e.NewItems is not null)
                 foreach (RuleRowViewModel row in e.NewItems)
+                {
+                    row.ValidationContext.Valid.Subscribe(_ => UpdateHasProblems());
                     row.PropertyChanged += (_, args) =>
                     {
-                        if (args.PropertyName != nameof(RuleRowViewModel.Problems)) OnEdited();
+                        if (args.PropertyName is nameof(RuleRowViewModel.Name)) _rowContext.NamesChanged.OnNext(Unit.Default);
+                        if (args.PropertyName is not (nameof(RuleRowViewModel.Problems) or nameof(RuleRowViewModel.Summary))) UpdateDirty();
                     };
-            OnEdited();
+                }
+
+            _rowContext.NamesChanged.OnNext(Unit.Default);
+            UpdateHasProblems();
+            UpdateDirty();
         };
 
         LoadFromDisk();
@@ -115,7 +126,7 @@ public partial class RulesScreenViewModel : ViewModelBase
 
     private void AddRule()
     {
-        var row = new RuleRowViewModel { Name = UniqueName("new rule") };
+        var row = new RuleRowViewModel(_rowContext) { Name = UniqueName("new rule") };
         Rules.Add(row);
         SelectedRule = row;
     }
@@ -162,7 +173,7 @@ public partial class RulesScreenViewModel : ViewModelBase
         try
         {
             Rules.Clear();
-            foreach (var rule in loaded.Rules) Rules.Add(RuleRowViewModel.From(rule));
+            foreach (var rule in loaded.Rules) Rules.Add(RuleRowViewModel.From(rule, _rowContext));
             SelectedRule = Rules.FirstOrDefault();
         }
         finally
@@ -171,49 +182,26 @@ public partial class RulesScreenViewModel : ViewModelBase
         }
 
         _savedYaml = RuleYaml.Serialize(loaded.Rules);
-        OnEdited();
+        UpdateDirty();
     }
 
     private async Task Save()
     {
-        var rules = Revalidate();
-        if (HasProblems) return;
+        if (Rules.Any(r => !r.ValidationContext.IsValid)) return;
 
+        var rules = BuildRules();
         await _mediator.Send(new SaveRules(rules));
         _savedYaml = RuleYaml.Serialize(rules);
         IsDirty = false;
         _toasts.Success($"Saved {rules.Count} rule(s)");
     }
 
-    private void OnEdited()
+    private List<Rule> BuildRules() => Rules.Select(r => r.ToRule()).ToList();
+
+    private void UpdateHasProblems() => HasProblems = Rules.Any(r => !r.ValidationContext.IsValid);
+
+    private void UpdateDirty()
     {
-        if (!_loading) Revalidate();
-    }
-
-    /// <summary>Refreshes every row's problems and the dirty/problem flags. Returns the rules the table describes.</summary>
-    private List<Rule> Revalidate()
-    {
-        var banks = _configService.CurrentConfig.Banks.Select(b => b.Name).ToList();
-        var names = Rules.Select(r => r.Name.Trim()).Where(n => n.Length > 0)
-            .GroupBy(n => n, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var rules = new List<Rule>();
-        foreach (var row in Rules)
-        {
-            var messages = new List<string>();
-            var rule = row.ToRule(messages);
-            rules.Add(rule);
-
-            messages.AddRange(rule.Validate(banks));
-            if (names.Contains(rule.Name)) messages.Add("the name is used by another rule");
-            if (rule.Account.Length > 0 && _accountNames.Count > 0 && !_accountNames.Contains(rule.Account))
-                messages.Add($"account '{rule.Account}' is not in the chart of accounts");
-            row.Problems = string.Join("; ", messages);
-        }
-
-        HasProblems = Rules.Any(r => r.Problems.Length > 0);
-        IsDirty = RuleYaml.Serialize(rules) != _savedYaml;
-        return rules;
+        if (!_loading) IsDirty = RuleYaml.Serialize(BuildRules()) != _savedYaml;
     }
 }
