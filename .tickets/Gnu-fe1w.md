@@ -1,6 +1,6 @@
 ---
 id: Gnu-fe1w
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-03-07T00:36:48Z
