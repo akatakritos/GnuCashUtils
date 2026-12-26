@@ -39,6 +39,7 @@
              ReactiveUI.Reactive 28.1.0 brings. Keep this in step with ReactiveUI.Reactive's Binding version. -->
         <PackageReference Include="ReactiveUI.Binding.Avalonia.Reactive" Version="12.2.0" />
         <PackageReference Include="ReactiveUI.Reactive" Version="28.1.0" />
+        <PackageReference Include="ReactiveUI.Validation.Reactive" Version="9.0.0" />
         <PackageReference Include="Serilog" Version="4.4.2" />
         <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
         <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
