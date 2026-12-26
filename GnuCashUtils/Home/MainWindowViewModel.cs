@@ -9,6 +9,7 @@ using GnuCashUtils.Core;
 using GnuCashUtils.Core.Toasts;
 using GnuCashUtils.Prices;
 using GnuCashUtils.Reporting;
+using GnuCashUtils.Rules;
 using GnuCashUtils.Tagger;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
@@ -27,6 +28,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [
         new("bulk-edit", "Bulk Edit", FontAwesomeIcons.PenToSquare, typeof(BulkEditScreenViewModel)),
         new("categorization", "Categorization", FontAwesomeIcons.FolderTree, typeof(CategorizationScreenViewModel)),
+        new("rules", "Rules", FontAwesomeIcons.ListCheck, typeof(RulesScreenViewModel)),
         new("tagger", "Tagger", FontAwesomeIcons.Tags, typeof(TaggerScreenViewModel)),
         new("reporting", "Reports", FontAwesomeIcons.ChartBar, typeof(ReportingScreenViewModel)),
         new("prices", "Prices", FontAwesomeIcons.ChartLine, typeof(PricesScreenViewModel)),
