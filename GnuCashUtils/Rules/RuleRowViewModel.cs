@@ -20,34 +20,30 @@ public partial class RuleRowViewModel : ViewModelBase
     [Reactive] public partial string Problems { get; set; } = "";
 
     /// <summary>The rule in plain English, shown in the table: "when description matches QT and amount ≤ 10 then set account to X".</summary>
-    public string Summary
-    {
-        get
-        {
-            var parts = new List<string>();
-            if (!string.IsNullOrWhiteSpace(Description)) parts.Add($"description matches {Description.Trim()}");
-            var min = MinAmount.Trim();
-            var max = MaxAmount.Trim();
-            if (min.Length > 0 && max.Length > 0) parts.Add($"amount is between {min} and {max}");
-            else if (min.Length > 0) parts.Add($"amount ≥ {min}");
-            else if (max.Length > 0) parts.Add($"amount ≤ {max}");
-            if (!string.IsNullOrWhiteSpace(Bank)) parts.Add($"bank is {Bank.Trim()}");
-
-            var when = parts.Count == 0 ? "(no conditions)" : string.Join(" and ", parts);
-            var account = string.IsNullOrWhiteSpace(Account) ? "(no account)" : Account.Trim();
-            var then = $"set account to {account}";
-            if (!string.IsNullOrWhiteSpace(NewDescription)) then += $" and description to {NewDescription.Trim()}";
-            return $"when {when} then {then}";
-        }
-    }
+    [ObservableAsProperty] public partial string Summary { get; }
 
     public RuleRowViewModel()
     {
-        PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is not (nameof(Summary) or nameof(Problems) or nameof(Name)))
-                this.RaisePropertyChanged(nameof(Summary));
-        };
+        _summaryHelper = this.WhenAnyValue(x => x.Description, x => x.MinAmount, x => x.MaxAmount, x => x.Bank,
+                x => x.Account, x => x.NewDescription, Describe)
+            .ToProperty(this, x => x.Summary, initialValue: Describe("", "", "", "", "", ""));
+    }
+
+    private static string Describe(string description, string min, string max, string bank, string account, string newDescription)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(description)) parts.Add($"description matches {description.Trim()}");
+        min = min.Trim();
+        max = max.Trim();
+        if (min.Length > 0 && max.Length > 0) parts.Add($"amount is between {min} and {max}");
+        else if (min.Length > 0) parts.Add($"amount ≥ {min}");
+        else if (max.Length > 0) parts.Add($"amount ≤ {max}");
+        if (!string.IsNullOrWhiteSpace(bank)) parts.Add($"bank is {bank.Trim()}");
+
+        var when = parts.Count == 0 ? "(no conditions)" : string.Join(" and ", parts);
+        var then = $"set account to {(string.IsNullOrWhiteSpace(account) ? "(no account)" : account.Trim())}";
+        if (!string.IsNullOrWhiteSpace(newDescription)) then += $" and description to {newDescription.Trim()}";
+        return $"when {when} then {then}";
     }
 
     public static RuleRowViewModel From(Rule rule) => new()
