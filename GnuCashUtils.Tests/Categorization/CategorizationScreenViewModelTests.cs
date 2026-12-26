@@ -6,6 +6,7 @@ using AwesomeAssertions;
 using DynamicData;
 using GnuCashUtils.Categorization;
 using GnuCashUtils.Core;
+using GnuCashUtils.Rules;
 using MediatR;
 using NSubstitute;
 using ReactiveUI;
@@ -23,6 +24,9 @@ public class CategorizationScreenViewModelTests
         public IConfigService MockConfigService = Substitute.For<IConfigService>();
         public IAccountStore MockAccountStore = Substitute.For<IAccountStore>();
         public IClassifierBuilder MockClassifierBuilder = Substitute.For<IClassifierBuilder>();
+        public IRulesService MockRulesService = Substitute.For<IRulesService>();
+
+        private LoadedRules _loadedRules = LoadedRules.None;
 
         private List<CsvRow> _transactions = SampleRows;
 
@@ -44,6 +48,18 @@ public class CategorizationScreenViewModelTests
             return this;
         }
 
+        public Fixture WithRules(params Rule[] rules)
+        {
+            _loadedRules = new LoadedRules(rules, []);
+            return this;
+        }
+
+        public Fixture WithRulesFile(LoadedRules loaded)
+        {
+            _loadedRules = loaded;
+            return this;
+        }
+
         public Fixture WithNoBanks()
         {
             AppConfig.Banks.Clear();
@@ -58,6 +74,7 @@ public class CategorizationScreenViewModelTests
                 .Returns(Task.FromResult(_transactions));
 
             MockConfigService.CurrentConfig.Returns(AppConfig);
+            MockRulesService.Reload().Returns(_ => _loadedRules);
 
             Accounts.AddOrUpdate(SampleAccounts);
             MockAccountStore.Accounts.Returns(Accounts);
@@ -69,7 +86,7 @@ public class CategorizationScreenViewModelTests
                 .Returns(Task.FromResult(BuildClassifier()));
 
             var vm = new CategorizationScreenViewModel(MockMediator, MockConfigService, MockAccountStore,
-                MockClassifierBuilder);
+                MockClassifierBuilder, MockRulesService);
             vm.ShowError.RegisterHandler(ctx => ctx.SetOutput(Unit.Default));
             vm.Activator.Activate();
             return vm;
@@ -218,34 +235,47 @@ public class CategorizationScreenViewModelTests
     [Fact]
     public async Task ARuleMatchOverridesTheClassifierPrediction()
     {
-        _fixture.AppConfig.Rules.Add(new ClassificationRule
-        {
-            Name = "Gas Station Override",
-            Description = "Gas Station",
-            Category = "Expenses:Groceries",
-        });
-        var vm = _fixture.BuildSubject();
+        var vm = _fixture.WithRules(new Rule { Name = "Gas Station Override", Description = "Gas Station", Account = "Expenses:Groceries" })
+            .BuildSubject();
 
         await vm.LoadCsv(Fixtures.File("sample.csv"));
 
         var gasRow = vm.Rows.Single(r => r.Description == "Gas Station");
-        gasRow.SelectedAccount.Should().NotBeNull();
         gasRow.SelectedAccount!.FullName.Should().Be("Expenses:Groceries");
         gasRow.Confidence.Should().Be(1.0);
         gasRow.IgnoredLabel.Should().Be("Rule: Gas Station Override");
     }
 
     [Fact]
+    public async Task TheFirstMatchingRuleWinsAndCanRenameTheRow()
+    {
+        var vm = _fixture.WithRules(
+            new Rule { Name = "first", Description = "GAS", Account = "Expenses:Groceries", NewDescription = "Gas" },
+            new Rule { Name = "second", Description = "GAS", Account = "Expenses:Other" }).BuildSubject();
+
+        await vm.LoadCsv(Fixtures.File("sample.csv"));
+
+        var row = vm.Rows.Single(r => r.Description == "Gas");
+        row.IgnoredLabel.Should().Be("Rule: first");
+        row.SelectedAccount!.FullName.Should().Be("Expenses:Groceries");
+    }
+
+    [Fact]
+    public async Task RuleAmountsAreMoneySpentWhateverTheBanksSignConvention()
+    {
+        // The sample bank is a debit bank: the CSV shows money spent as negative, rules see it as positive
+        var vm = _fixture.WithRules(new Rule { Name = "big", MinAmount = 50, Account = "Expenses:Groceries" }).BuildSubject();
+
+        await vm.LoadCsv(Fixtures.File("sample.csv"));
+
+        vm.Rows.Where(r => r.IgnoredLabel == "Rule: big").Select(r => r.Description).Should().Equal("Gas Station");
+    }
+
+    [Fact]
     public async Task ARuleReferencingAnUnknownAccountWarnsAndLeavesTheRowUnassigned()
     {
-        _fixture.AppConfig.Rules.Add(new ClassificationRule
-        {
-            Name = "Typo Rule",
-            Description = "Gas Station",
-            Category = "Expenses:Automobile:Gass",
-        });
-        var vm = _fixture.BuildSubject();
-
+        var vm = _fixture.WithRules(new Rule { Name = "Typo Rule", Description = "Gas Station", Account = "Expenses:Automobile:Gass" })
+            .BuildSubject();
         string? warning = null;
         vm.ShowError.RegisterHandler(ctx =>
         {
@@ -256,10 +286,25 @@ public class CategorizationScreenViewModelTests
         await vm.LoadCsv(Fixtures.File("sample.csv"));
 
         warning.Should().Contain("Typo Rule").And.Contain("Expenses:Automobile:Gass");
-
         var gasRow = vm.Rows.Single(r => r.Description == "Gas Station");
         gasRow.SelectedAccount.Should().BeNull();
         gasRow.IsValid.Should().BeFalse();
         gasRow.IgnoredLabel.Should().Contain("Typo Rule").And.Contain("Expenses:Automobile:Gass");
+    }
+
+    [Fact]
+    public async Task AFileThatCouldNotBeLoadedIsReported()
+    {
+        var vm = _fixture.WithRulesFile(new LoadedRules([], ["rules.yml is not valid: oops"])).BuildSubject();
+        string? warning = null;
+        vm.ShowError.RegisterHandler(ctx =>
+        {
+            warning = ctx.Input;
+            ctx.SetOutput(Unit.Default);
+        });
+
+        await vm.LoadCsv(Fixtures.File("sample.csv"));
+
+        warning.Should().Contain("rules.yml is not valid: oops");
     }
 }

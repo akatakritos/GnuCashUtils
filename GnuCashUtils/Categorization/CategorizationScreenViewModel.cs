@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using DynamicData;
 using GnuCashUtils.Core;
+using GnuCashUtils.Rules;
 using MediatR;
 using ReactiveUI.Primitives.Reactive.Disposables;
 using ReactiveUI;
@@ -31,6 +32,7 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
     private readonly IMediator _mediator;
     private readonly IConfigService _configService;
     private readonly IClassifierBuilder _classifierBuilder;
+    private readonly IRulesService _rulesService;
 
     private BankConfig? _currentBankConfig;
 
@@ -53,13 +55,14 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
 
 
     public CategorizationScreenViewModel(IMediator? mediator = null, IConfigService? configService = null,
-        IAccountStore? store = null, IClassifierBuilder? classifierBuilder = null)
+        IAccountStore? store = null, IClassifierBuilder? classifierBuilder = null, IRulesService? rulesService = null)
     {
         CsvFilePath = "";
         StatusMessage = "";
         _configService = configService ?? Locator.Current.GetRequiredService<IConfigService>();
         _mediator = mediator ?? Locator.Current.GetRequiredService<IMediator>();
         _classifierBuilder = classifierBuilder ?? Locator.Current.GetRequiredService<IClassifierBuilder>()!;
+        _rulesService = rulesService ?? Locator.Current.GetRequiredService<IRulesService>();
         store ??= Locator.Current.GetRequiredService<IAccountStore>();
 
         _accountsHelper = store.Accounts
@@ -142,16 +145,8 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
         var account = Accounts.FirstOrDefault(a => a.FullName == bankConfig.Account);
         if (account is null) throw new InvalidOperationException($"Account '{bankConfig.Account}' not found.");
 
-        var unknownRules = _configService.CurrentConfig.Rules
-            .Where(r => Accounts.All(a => a.FullName != r.Category))
-            .ToList();
-        if (unknownRules.Count > 0)
-        {
-            var details = string.Join("\n", unknownRules.Select(r => $"  - '{r.Name}' → '{r.Category}'"));
-            _log.Warning("Rule(s) reference accounts not found in the chart of accounts:\n{Details}", details);
-            await ShowError.Handle(
-                $"{unknownRules.Count} rule(s) in config.yml reference accounts not found in the chart of accounts:\n{details}");
-        }
+        var rules = _rulesService.Reload();
+        await ReportRuleProblems(rules);
 
         NaiveBayesianClassifier classifier;
         using (_log.TimeOperation("Train classifier"))
@@ -170,14 +165,16 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
             updater.Clear();
             for (var i = 0; i < rows.Count; i++)
             {
-                var rowVm = new CategorizationRowViewModel(rows[i].Date, rows[i].Description, rows[i].Amount, i);
+                var csvRow = rows[i];
+                var rule = rules.Match(csvRow.Description, RuleAmount(csvRow.Amount, bankConfig), bankConfig.Name);
+                var rowVm = new CategorizationRowViewModel(csvRow.Date,
+                    string.IsNullOrEmpty(rule?.NewDescription) ? csvRow.Description : rule.NewDescription, csvRow.Amount, i);
 
-                var rule = ClassificationRuleMatcher.Match(_configService.CurrentConfig.Rules, rowVm.Description, rowVm.Amount);
                 if (rule is not null)
                 {
-                    var ruleAccount = Accounts.FirstOrDefault(a => a.FullName == rule.Category);
+                    var ruleAccount = Accounts.FirstOrDefault(a => a.FullName == rule.Account);
                     var ruleLabel = ruleAccount is null
-                        ? $"Rule '{rule.Name}' matched but account '{rule.Category}' was not found"
+                        ? $"Rule '{rule.Name}' matched but account '{rule.Account}' was not found"
                         : $"Rule: {rule.Name}";
                     rowVm.SetFromClassifier(ruleAccount, 1.0, ruleLabel);
                     updater.AddOrUpdate(rowVm);
@@ -196,6 +193,29 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
         _log.Information("Loaded {Count} rows from {FilePath}", rows.Count, filePath);
     }
 
+    /// <summary>
+    /// The amount as rules see it: positive is money spent, negative is money received, whichever way this bank's CSV
+    /// reports it. A "debit" bank reports money received as positive, so it is flipped.
+    /// </summary>
+    public static decimal RuleAmount(decimal csvAmount, BankConfig bank) =>
+        bank.SignConvention == SignConvention.Debit ? -csvAmount : csvAmount;
+
+    private async Task ReportRuleProblems(LoadedRules loaded)
+    {
+        if (loaded.HasProblems)
+            await ShowError.Handle("rules.yml was not loaded (the last valid rules are in use):\n"
+                                   + string.Join("\n", loaded.Problems.Select(p => $"  - {p}")));
+
+        var unknownAccounts = loaded.Rules.Where(r => Accounts.All(a => a.FullName != r.Account)).ToList();
+        if (unknownAccounts.Count > 0)
+        {
+            var details = string.Join("\n", unknownAccounts.Select(r => $"  - '{r.Name}' → '{r.Account}'"));
+            _log.Warning("Rule(s) reference accounts not found in the chart of accounts:\n{Details}", details);
+            await ShowError.Handle(
+                $"{unknownAccounts.Count} rule(s) in rules.yml reference accounts not found in the chart of accounts:\n{details}");
+        }
+    }
+
     public ViewModelActivator Activator { get; } = new();
 
     #region Design Mode
@@ -205,6 +225,7 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
         _mediator = null!;
         _configService = null!;
         _classifierBuilder = null!;
+        _rulesService = null!;
 
         CsvFilePath = "/Users/demo/Downloads/Discover-2026-01.csv";
         StatusMessage = "";
