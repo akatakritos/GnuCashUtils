@@ -64,7 +64,7 @@ first matching rule wins:
 
 If `rules.yml` is broken the last good rules stay in use and the problem is shown when you load a CSV.
 
-Edit them on the **Rules** screen: a table with one row per rule, edited in place. Up/Down changes the priority, Save writes
+Edit them on the **Rules** screen: a read-only table on top lists each rule in plain English, and clicking a row edits it in the form below. Up/Down changes the priority, Save writes
 `rules.yml`, and anything wrong with a row (bad regex or number, unknown bank or account, no condition) is flagged on the row
 and blocks saving until it is fixed.
 

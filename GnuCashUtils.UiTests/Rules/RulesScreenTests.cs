@@ -48,29 +48,51 @@ public class RulesScreenTests(ITestOutputHelper output)
     }
 
     [AvaloniaFact]
-    public void TheTableShowsEveryRuleAsARow()
+    public void TheReadOnlyTableDescribesEachRuleInWords()
     {
         var (window, screen, vm) = BuildScreen();
         var grid = screen.Find<DataGrid>("RulesGrid");
         UiTestHelpers.PumpUntil(() => grid.VisibleRows().Count() == 3);
 
-        output.WriteLine($"Screenshot: {window.SaveScreenshot("rules-1-table")}");
+        output.WriteLine($"Screenshot: {window.SaveScreenshot("rules-1-split-editor")}");
 
-        vm.Rules.Select(r => r.Name).Should().Equal("gas snack", "QuikTrip gas", "big Amazon");
+        grid.IsReadOnly.Should().BeTrue();
+        var rows = grid.VisibleRows().Select(r => string.Join(" | ", r.CellTexts().Where(t => t != ""))).ToList();
+        rows[0].Should().Contain("gas snack").And.Contain("when description matches QT|casey and amount ≤ 10 then set account to Expenses:Dining:Quick Service");
+        rows[2].Should().Contain("amount ≥ 100");
         screen.Find<Button>("SaveButton").Command!.CanExecute(null).Should().BeFalse("nothing has changed");
     }
 
     [AvaloniaFact]
-    public void AProblemShowsOnTheRowAndInTheFooter()
+    public void SelectingARuleShowsItInTheFormAndEditingUpdatesTheTable()
+    {
+        var (window, screen, vm) = BuildScreen();
+        var grid = screen.Find<DataGrid>("RulesGrid");
+        UiTestHelpers.PumpUntil(() => grid.VisibleRows().Count() == 3);
+
+        vm.SelectedRule = vm.Rules[1];
+        UiTestHelpers.PumpUntil(() => screen.Find<TextBox>("NameBox").Text == "QuikTrip gas");
+        screen.Find<TextBox>("DescriptionBox").Text.Should().Be("QT|casey");
+        screen.Find<AutoCompleteBox>("AccountBox").Text.Should().Be("Expenses:Auto:Gas");
+        screen.Find<TextBox>("NewDescriptionBox").Text.Should().Be("QuikTrip");
+
+        screen.Find<TextBox>("MaxBox").Text = "25";
+        UiTestHelpers.PumpUntil(() => grid.VisibleRows().Any(r => r.CellTexts().Any(t => t.Contains("amount ≤ 25"))));
+        output.WriteLine($"Screenshot: {window.SaveScreenshot("rules-2-edit-selected")}");
+
+        vm.IsDirty.Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public void AProblemShowsOnTheRowAndInTheForm()
     {
         var (window, screen, vm) = BuildScreen();
         UiTestHelpers.PumpUntil(() => screen.Find<DataGrid>("RulesGrid").VisibleRows().Any());
 
         vm.Rules[0].Description = "QT(";
-        vm.SelectedRule = vm.Rules[0];
         UiTestHelpers.PumpUntil(() => screen.Find<TextBlock>("SelectedProblemsText").Text?.Contains("not a valid regex") == true);
 
-        output.WriteLine($"Screenshot: {window.SaveScreenshot("rules-2-problem")}");
+        output.WriteLine($"Screenshot: {window.SaveScreenshot("rules-3-problem")}");
         screen.Find<Button>("SaveButton").Command!.CanExecute(null).Should().BeFalse();
     }
 }

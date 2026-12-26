@@ -8,11 +8,12 @@ type: feature
 priority: 3
 assignee: Matt Burke
 ---
-# Rules editor: simple table
+# Rules editor: split table and form
 
-A Rules screen that edits `rules.yml` as a table, one row per rule, edited in place.
+A Rules screen that edits `rules.yml`: a read-only table on top, the edit form for the selected rule below.
 
-- Columns: name, description (regex), min, max, bank (pick from config.yml banks, blank = any), account (typeahead), new description.
+- Table: name, and the rule in plain English ("when description matches QT|casey and amount ≤ 10 then set account to ...").
+- Form (selected rule): name, description (regex), min, max, bank (pick from config.yml banks, blank = any), account (typeahead), new description.
 - Toolbar: Add, Delete, Up/Down (priority order, first match wins), Reload (discard edits), Save.
 - Live validation per row (⚠ with tooltip, selected row's problems in the footer): bad number or regex, unknown bank, unknown account, missing name/account/condition, duplicate name. Saving is blocked while anything is wrong.
 - A broken rules.yml shows a banner and the last good rules.

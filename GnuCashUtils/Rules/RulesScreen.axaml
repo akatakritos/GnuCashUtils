@@ -36,54 +36,78 @@
         <StackPanel DockPanel.Dock="Bottom" Margin="0 8 0 0" Spacing="2">
             <TextBlock x:Name="DiskProblemsText" Text="{Binding DiskProblems}" Foreground="Firebrick" TextWrapping="Wrap"
                        IsVisible="{Binding DiskProblems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            <TextBlock x:Name="SelectedProblemsText" Text="{Binding SelectedRule.Problems}" Foreground="Firebrick" TextWrapping="Wrap" />
             <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap"
-                       Text="The first matching rule wins. Every condition you fill in must match; leave the rest blank. Min and Max are inclusive amounts, where positive is money spent. Description is a case-insensitive regex. New description is optional." />
+                       Text="The first matching rule wins. Every condition you fill in must match; leave the rest blank." />
         </StackPanel>
 
-        <DataGrid x:Name="RulesGrid" ItemsSource="{Binding Rules}" SelectedItem="{Binding SelectedRule}"
-                  CanUserSortColumns="False" CanUserReorderColumns="False" GridLinesVisibility="Horizontal"
-                  x:CompileBindings="False">
-            <DataGrid.Columns>
-                <DataGridTemplateColumn Width="32" CanUserResize="False">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate x:DataType="rules:RuleRowViewModel">
-                            <TextBlock Text="⚠" Foreground="Firebrick" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       ToolTip.Tip="{Binding Problems}"
-                                       IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="120" />
-                <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*" MinWidth="100" />
-                <DataGridTextColumn Header="Min" Binding="{Binding MinAmount}" Width="70" />
-                <DataGridTextColumn Header="Max" Binding="{Binding MaxAmount}" Width="70" />
-                <DataGridTemplateColumn Header="Bank" Width="110">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate x:DataType="rules:RuleRowViewModel">
-                            <ComboBox x:Name="BankBox" HorizontalAlignment="Stretch" SelectedItem="{Binding Bank}"
-                                      ItemsSource="{Binding $parent[UserControl].((rules:RulesScreenViewModel)DataContext).BankChoices}" />
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Account" Width="2*" MinWidth="180">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate x:DataType="rules:RuleRowViewModel">
-                            <AutoCompleteBox x:Name="AccountBox" Text="{Binding Account}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0"
-                                             ItemsSource="{Binding $parent[UserControl].((rules:RulesScreenViewModel)DataContext).Accounts}"
-                                             ValueMemberBinding="{Binding FullName, x:DataType=core:Account}"
-                                             PlaceholderText="Expenses:Food:Groceries">
-                                <AutoCompleteBox.ItemTemplate>
-                                    <DataTemplate x:DataType="core:Account">
-                                        <TextBlock Text="{Binding FullName}" />
-                                    </DataTemplate>
-                                </AutoCompleteBox.ItemTemplate>
-                            </AutoCompleteBox>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="New description" Binding="{Binding NewDescription}" Width="*" MinWidth="110" />
-            </DataGrid.Columns>
-        </DataGrid>
+        <Grid RowDefinitions="*,Auto,Auto">
+            <!-- Read-only list: name and what the rule does, in words -->
+            <DataGrid Grid.Row="0" x:Name="RulesGrid" ItemsSource="{Binding Rules}" SelectedItem="{Binding SelectedRule}"
+                      IsReadOnly="True" CanUserSortColumns="False" CanUserReorderColumns="False"
+                      GridLinesVisibility="Horizontal" x:CompileBindings="False" MinHeight="120">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Width="32" CanUserResize="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="rules:RuleRowViewModel">
+                                <TextBlock Text="⚠" Foreground="Firebrick" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           ToolTip.Tip="{Binding Problems}"
+                                           IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="180" FontWeight="SemiBold" />
+                    <DataGridTemplateColumn Header="Rule" Width="*">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="rules:RuleRowViewModel">
+                                <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12 4" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" ResizeDirection="Rows" />
+
+            <!-- Editor for the selected rule -->
+            <Border Grid.Row="2" x:Name="EditForm" Padding="4 4 4 0" IsVisible="{Binding SelectedRule, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <StackPanel DataContext="{Binding SelectedRule}" x:DataType="rules:RuleRowViewModel" Spacing="6">
+                    <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Name" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="0" Grid.Column="1" x:Name="NameBox" Text="{Binding Name}" />
+                        <TextBlock Grid.Row="0" Grid.Column="2" Text="Bank" VerticalAlignment="Center" />
+                        <ComboBox Grid.Row="0" Grid.Column="3" x:Name="BankBox" HorizontalAlignment="Stretch" SelectedItem="{Binding Bank}"
+                                  ItemsSource="{Binding $parent[UserControl].((rules:RulesScreenViewModel)DataContext).BankChoices}"
+                                  ToolTip.Tip="Blank means any bank" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Description" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" x:Name="DescriptionBox" Text="{Binding Description}"
+                                 PlaceholderText="Regex, case-insensitive, e.g. QT|casey (blank matches any description)" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Min amount" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="2" Grid.Column="1" x:Name="MinBox" Text="{Binding MinAmount}"
+                                 PlaceholderText="Positive is money spent" />
+                        <TextBlock Grid.Row="2" Grid.Column="2" Text="Max amount" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="2" Grid.Column="3" x:Name="MaxBox" Text="{Binding MaxAmount}" />
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Set account" VerticalAlignment="Center" />
+                        <AutoCompleteBox Grid.Row="3" Grid.Column="1" x:Name="AccountBox" Text="{Binding Account}"
+                                         FilterMode="ContainsOrdinal" MinimumPrefixLength="0"
+                                         ItemsSource="{Binding $parent[UserControl].((rules:RulesScreenViewModel)DataContext).Accounts}"
+                                         ValueMemberBinding="{Binding FullName, x:DataType=core:Account}"
+                                         PlaceholderText="Expenses:Food:Groceries">
+                            <AutoCompleteBox.ItemTemplate>
+                                <DataTemplate x:DataType="core:Account">
+                                    <TextBlock Text="{Binding FullName}" />
+                                </DataTemplate>
+                            </AutoCompleteBox.ItemTemplate>
+                        </AutoCompleteBox>
+                        <TextBlock Grid.Row="3" Grid.Column="2" Text="New description" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="3" Grid.Column="3" x:Name="NewDescriptionBox" Text="{Binding NewDescription}"
+                                 PlaceholderText="Optional" />
+                    </Grid>
+                    <TextBlock x:Name="SelectedProblemsText" Text="{Binding Problems}" Foreground="Firebrick" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </Grid>
     </DockPanel>
 </UserControl>

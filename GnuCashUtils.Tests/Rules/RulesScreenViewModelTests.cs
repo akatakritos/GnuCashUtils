@@ -75,6 +75,32 @@ public class RulesScreenViewModelTests
     }
 
     [Fact]
+    public void EachRowReadsAsASentence()
+    {
+        var vm = _fixture.BuildSubject();
+
+        vm.Rules[0].Summary.Should().Be("when description matches QT|casey and amount ≤ 10 then set account to Expenses:Dining");
+        vm.Rules[1].Summary.Should().Be("when description matches QT|casey and bank is Discover then set account to Expenses:Gas and description to QuikTrip");
+        vm.Rules[2].Summary.Should().Be("when amount ≥ 100 then set account to Expenses:Gas");
+    }
+
+    [Fact]
+    public void TheSummaryFollowsEdits()
+    {
+        var vm = _fixture.BuildSubject();
+        var row = vm.Rules[0];
+        var changed = new List<string?>();
+        row.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        row.MinAmount = "5";
+        row.Account = "";
+
+        changed.Should().Contain("Summary");
+        row.Summary.Should().Be("when description matches QT|casey and amount is between 5 and 10 then set account to (no account)");
+        new RuleRowViewModel().Summary.Should().Be("when (no conditions) then set account to (no account)");
+    }
+
+    [Fact]
     public void TheBankChoicesStartWithBlankForAnyBank()
         => _fixture.BuildSubject().BankChoices.Should().Equal("", "Discover", "Chase");
 
