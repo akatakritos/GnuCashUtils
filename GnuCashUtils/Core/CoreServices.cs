@@ -1,6 +1,7 @@
 using System;
 using GnuCashUtils.Core.Behaviors;
 using GnuCashUtils.Prices;
+using GnuCashUtils.Rules;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -21,6 +22,7 @@ public static class CoreServices
         });
         services.AddSingleton<IDbConnectionFactory, SqliteConnectionFactory>();
         services.AddSingleton<IConfigService, ConfigService>();
+        services.AddSingleton<IRulesService, RulesService>();
         services.AddHttpClient<IStockFetcher, TiingoStockFetcher>(client =>
         {
             client.BaseAddress = TiingoStockFetcher.BaseAddress;

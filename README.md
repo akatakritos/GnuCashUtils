@@ -46,6 +46,24 @@ Configure the CSV reading in the `config.yml` file. Right click on a row to set 
 
 It saves a CSV file in a format compatible with easily importing to GnuCash with your categorizations applied.
 
+#### Rules
+
+Rules categorize rows deterministically, ahead of the classifier. They live in `rules.yml` next to `config.yml`, are
+managed by the app, and are not meant to be edited by hand. The file is re-read each time a CSV is loaded.
+
+A rule has a name, some conditions, and the account to file matching rows under. Every condition you set must hold, and the
+first matching rule wins:
+
+| Field | Meaning |
+|---|---|
+| `description` | case-insensitive regex, not anchored (`QT` matches `THE QT STORE`) |
+| `min_amount`, `max_amount` | inclusive bounds. Positive is money spent and negative is money received, whichever way the bank's CSV reports it |
+| `bank` | a bank name from `config.yml` |
+| `account` | the full account name the row is filed under |
+| `new_description` | optional replacement for the row's description |
+
+If `rules.yml` is broken the last good rules stay in use and the problem is shown when you load a CSV.
+
 ### Tagger
 
 Allows you to add tags to transactions. These are stored in the `notes` field of the transaction. Search for transactions by

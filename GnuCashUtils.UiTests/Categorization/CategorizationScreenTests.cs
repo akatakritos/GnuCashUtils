@@ -65,7 +65,9 @@ public class CategorizationScreenTests(ITestOutputHelper output)
                 new(new DateOnly(2024, 1, 20), "Mystery Vendor", -12m),
             }));
 
-        var vm = new CategorizationScreenViewModel(_mediator, _configService, _accountStore, _classifierBuilder);
+        var rulesService = Substitute.For<GnuCashUtils.Rules.IRulesService>();
+        rulesService.Reload().Returns(GnuCashUtils.Rules.LoadedRules.None);
+        var vm = new CategorizationScreenViewModel(_mediator, _configService, _accountStore, _classifierBuilder, rulesService);
         var screen = new CategorizationScreen { ViewModel = vm };
         var window = UiTestHelpers.ShowInWindow(screen);
         // Accounts arrive through ObserveOn(MainThreadScheduler), i.e. a later dispatcher tick
