@@ -39,7 +39,7 @@ Running the executable with any arguments enters CLI mode instead of the GUI (`P
 
 - Core services (MediatR, DB, config, `IStockFetcher`) are registered in `Core/CoreServices.cs` and shared by the GUI and CLI — never register Avalonia/UI types there
 - Each feature builds its own `Command` next to its code (e.g. `Prices/PricesCommand.cs`) and is added in `CliApp.Run`
-- In a command action: wrap the body in `cli.Guard(...)`, get services from `cli.BuildServices(parseResult)` (handles `--database` / config.yml), do the work through MediatR, write results to `cli.Out` and problems to `cli.Err`
+- In a command action: wrap the body in `cli.Guard(...)`, get services from `cli.BuildServices(parseResult)`, do the work through MediatR, write results to `cli.Out` and problems to `cli.Err`
 - Return `ExitCodes` values; throw `CliException` for user-facing errors. Logs go to stderr at Error level unless `--verbose`
 - Test end-to-end with `new CliApp(stringWriterOut, stringWriterErr, services => /* replace fakes */)` and `TestGnuCashDb` — see `Cli/CliAppTests.cs`
 
