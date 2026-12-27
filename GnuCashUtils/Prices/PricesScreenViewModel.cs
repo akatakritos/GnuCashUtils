@@ -56,9 +56,10 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
     [ObservableAsProperty] public partial bool IsBusy { get; }
 
     /// <summary>
-    /// Why Fetch Quotes can't be used (a missing or placeholder Tiingo key), or null when it can. Follows config.yml edits.
+    /// Why Fetch Quotes can't be used (a missing or placeholder Tiingo key), or null when it can. config.yml is read
+    /// once at startup, so this is fixed for the life of the screen.
     /// </summary>
-    [ObservableAsProperty] public partial string? FetchDisabledReason { get; }
+    public string? FetchDisabledReason { get; }
 
     public ReactiveCommand<Unit, List<CommodityPriceInfo>> LoadCommand { get; }
     public ReactiveCommand<Unit, IReadOnlyList<StockQuote>> FetchCommand { get; }
@@ -73,14 +74,8 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
 
     public PricesScreenViewModel(IMediator mediator, IConfigService configService)
     {
-        // Config edits arrive on a timer thread; the initial value is set directly so it never flashes enabled
-        _fetchDisabledReasonHelper = configService.Config
-            .Select(ConfigValidator.TiingoKeyProblem)
-            .DistinctUntilChanged()
-            .ObserveOn(RxSchedulers.MainThreadScheduler)
-            .ToProperty(this, x => x.FetchDisabledReason,
-                initialValue: ConfigValidator.TiingoKeyProblem(configService.CurrentConfig));
-        var canFetch = this.WhenAnyValue(x => x.FetchDisabledReason).Select(reason => reason == null);
+        FetchDisabledReason = ConfigValidator.TiingoKeyProblem(configService.CurrentConfig);
+        var canFetch = Observable.Return(FetchDisabledReason == null);
 
         // Handlers do synchronous Dapper work, so run them off the UI thread
         Task<List<CommodityPriceInfo>> FetchCommodities(System.Threading.CancellationToken ct) =>

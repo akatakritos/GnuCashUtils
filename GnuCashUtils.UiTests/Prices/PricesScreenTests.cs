@@ -50,7 +50,6 @@ public class PricesScreenTests(ITestOutputHelper output)
         var config = Substitute.For<IConfigService>();
         var appConfig = new AppConfig { Api = new ApiConfig { Tiingo = new TiingoConfig { ApiKey = TiingoKey } } };
         config.CurrentConfig.Returns(appConfig);
-        config.Config.Returns(new System.Reactive.Subjects.BehaviorSubject<AppConfig>(appConfig));
         var vm = new PricesScreenViewModel(_mediator, config);
         var screen = new PricesScreen { ViewModel = vm };
         var window = UiTestHelpers.ShowInWindow(screen);
