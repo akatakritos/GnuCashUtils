@@ -9,3 +9,9 @@ GnuCashUtils.sln.DotSettings.user
 notes/
 GnuCashUtils.UiTests/screenshots/
 BenchmarkDotNet.Artifacts/
+
+# Local dev config home (seeded by hand from dev/sample)
+/dev/home/
+
+# Rider Avalonia previewer mappings (per-IDE state)
+.idea/.idea.GnuCashUtils/.idea/avalonia.xml

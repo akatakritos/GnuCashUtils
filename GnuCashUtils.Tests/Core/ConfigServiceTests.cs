@@ -16,6 +16,15 @@ public class ConfigServiceTests
     }
 
     [Fact]
+    public void ItResolvesRelativeDatabaseAgainstTheConfigFile()
+    {
+        var configPath = Fixtures.File("config-relative-db.yml");
+        using var svc = new ConfigService(configPath);
+
+        svc.CurrentConfig.Database.Should().Be(Path.Combine(Path.GetDirectoryName(configPath)!, "books", "test.gnucash"));
+    }
+
+    [Fact]
     public void ItParsesBankCount()
     {
         using var svc = new ConfigService(Fixtures.File("config-full.yml"));

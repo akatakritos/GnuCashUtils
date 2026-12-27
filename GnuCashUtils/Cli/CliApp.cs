@@ -76,6 +76,7 @@ public class CliApp
     public IServiceProvider BuildServices(ParseResult parseResult)
     {
         ConfigureLogging(parseResult.GetValue(_verboseOption));
+        Log.Debug("Config dir: {ConfigDir}", ConfigService.ResolveConfigDir());
 
         var services = new ServiceCollection().AddCoreServices();
         _configureServices?.Invoke(services);

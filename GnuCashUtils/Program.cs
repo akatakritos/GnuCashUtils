@@ -54,6 +54,10 @@ sealed class Program
                 "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff} {SourceContext,-48} {Level:u3}] {Message:lj}{NewLine}{Exception}")
             .CreateLogger();
 
+        Log.Information("Starting GnuCashUtils. Config dir: {ConfigDir} (override {EnvVar}={EnvValue})",
+            ConfigService.ResolveConfigDir(), ConfigService.ConfigDirEnvVar,
+            Environment.GetEnvironmentVariable(ConfigService.ConfigDirEnvVar) ?? "<unset>");
+
         var app = BuildAvaloniaApp();
         RegisterUiServices();
         return app.StartWithClassicDesktopLifetime(args);

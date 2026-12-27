@@ -16,6 +16,23 @@ My personal collection of utilties for working with GnuCash. Written in C# and A
 
 If all goes well, this should open the GUI and let you use the tools.
 
+### Config directory
+
+`config.yml`, `rules.yml`, `templates/` and `logs/` all live in one directory: `~/.config/GnuCashUtils` (or
+`$XDG_CONFIG_HOME/GnuCashUtils`). Set `GNUCASHUTILS_CONFIG_DIR` to use a different one. The `database` setting in
+`config.yml` may be absolute or relative to the config file, and the app refuses to start if the file is missing.
+
+### Developing
+
+The `GnuCashUtils (dev config)` launch profile (used by `dotnet run` and Rider) sets `GNUCASHUTILS_CONFIG_DIR=dev/home`,
+resolved against the repo root. `dev/home/` is gitignored, so seed it once by hand:
+
+1. Copy `dev/sample/config.yml` and `dev/sample/rules.yml` into `dev/home/`
+2. Put a scrubbed GnuCash sqlite book at `dev/home/book.gnucash`
+
+Logs, edited rules and the dev database then stay in `dev/home/`, away from your real setup.
+Use `dotnet run --launch-profile "GnuCashUtils (dev config)"` from the `GnuCashUtils` folder if you have more than one profile.
+
 ## Tools
 
 ### Backup

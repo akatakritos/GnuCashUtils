@@ -8,7 +8,7 @@ public static class TemplateResolver
 {
     /// <summary>
     /// Finds the path to the template for a given template name.
-    /// Checks ~/.config/GnuCashUtils/templates/{name} first, then falls back to the app output directory.
+    /// Checks {config dir}/templates/{name} first (see <see cref="ConfigService.ResolveConfigDir"/>), then falls back to the app output directory.
     /// </summary>
     public static string Resolve(string templateName)
     {

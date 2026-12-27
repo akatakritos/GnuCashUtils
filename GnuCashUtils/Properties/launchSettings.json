@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "GnuCashUtils (dev config)": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "GNUCASHUTILS_CONFIG_DIR": "dev/home"
+      }
+    }
+  }
+}

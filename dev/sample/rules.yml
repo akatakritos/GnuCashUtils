@@ -1,0 +1,9 @@
+rules:
+- name: Gas station
+  description: QT|SHELL
+  bank: Discover
+  account: Expenses:Auto:Gas
+- name: Groceries
+  description: GROCERY|MARKET
+  min_amount: 0
+  account: Expenses:Groceries

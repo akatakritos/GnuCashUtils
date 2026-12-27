@@ -21,7 +21,7 @@ public class SqliteConnectionFactory : IDbConnectionFactory
 
     public void SetDatabase(string path)
     {
-        if (!File.Exists(path)) throw new Exception("Database file does not exist");
+        if (!File.Exists(path)) throw new FileNotFoundException($"Database file does not exist: {path}", path);
         _connectionString = $"Data Source={path}";
     }
 }

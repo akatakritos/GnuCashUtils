@@ -6,7 +6,7 @@ This project uses a CLI ticket system for task management. Run `tk help` when yo
 
 ## Debugging from logs
 
-The GUI writes Serilog output (Debug level, includes SQL queries and MediatR request logging) to a daily rolling file: `~/.config/GnuCashUtils/logs/gnucashutils-YYYYMMDD.log` (or `$XDG_CONFIG_HOME/GnuCashUtils/logs/`). Last 7 days are kept. When the user reports a crash or odd behaviour, read the newest file there before guessing. CLI mode logs to stderr only.
+The GUI writes Serilog output (Debug level, includes SQL queries and MediatR request logging) to a daily rolling file: `<config dir>/logs/gnucashutils-YYYYMMDD.log`. The config dir is `$GNUCASHUTILS_CONFIG_DIR` if set (the dev launch profile uses `dev/home/`, gitignored), else `$XDG_CONFIG_HOME/GnuCashUtils`, else `~/.config/GnuCashUtils`. `config.yml` and `rules.yml` live there too; sample copies for dev are in `dev/sample/`. Last 7 days are kept. When the user reports a crash or odd behaviour, read the newest file there before guessing. CLI mode logs to stderr only.
 
 ## ReactiveUI gotcha: `Execute()` is cold
 
@@ -39,7 +39,7 @@ Running the executable with any arguments enters CLI mode instead of the GUI (`P
 
 - Core services (MediatR, DB, config, `IStockFetcher`) are registered in `Core/CoreServices.cs` and shared by the GUI and CLI — never register Avalonia/UI types there
 - Each feature builds its own `Command` next to its code (e.g. `Prices/PricesCommand.cs`) and is added in `CliApp.Run`
-- In a command action: wrap the body in `cli.Guard(...)`, get services from `cli.BuildServices(parseResult)` (handles `--database` / config.yml), do the work through MediatR, write results to `cli.Out` and problems to `cli.Err`
+- In a command action: wrap the body in `cli.Guard(...)`, get services from `cli.BuildServices(parseResult)`, do the work through MediatR, write results to `cli.Out` and problems to `cli.Err`
 - Return `ExitCodes` values; throw `CliException` for user-facing errors. Logs go to stderr at Error level unless `--verbose`
 - Test end-to-end with `new CliApp(stringWriterOut, stringWriterErr, services => /* replace fakes */)` and `TestGnuCashDb` — see `Cli/CliAppTests.cs`
 
