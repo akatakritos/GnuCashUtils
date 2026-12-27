@@ -56,8 +56,7 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
     [ObservableAsProperty] public partial bool IsBusy { get; }
 
     /// <summary>
-    /// Why Fetch Quotes can't be used (a missing or placeholder Tiingo key), or null when it can. config.yml is read
-    /// once at startup, so this is fixed for the life of the screen.
+    /// Why Fetch Quotes can't be used (a missing or placeholder Tiingo key), or null when it can.
     /// </summary>
     public string? FetchDisabledReason { get; }
 
