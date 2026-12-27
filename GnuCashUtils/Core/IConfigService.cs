@@ -1,7 +1,5 @@
 using System;
 using System.IO;
-using System.Reactive.Linq;
-using System.Reactive.Subjects;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
@@ -9,18 +7,15 @@ namespace GnuCashUtils.Core;
 
 public interface IConfigService
 {
-    IObservable<AppConfig> Config { get; }
     AppConfig CurrentConfig { get; }
 }
 
-public class ConfigService : IConfigService, IDisposable
+/// <summary>
+/// config.yml, read once when the app starts. Edits need a restart (rules.yml is the file that changes while the app runs).
+/// </summary>
+public class ConfigService : IConfigService
 {
-    private readonly string _configPath;
-    private readonly BehaviorSubject<AppConfig> _config;
-    private readonly FileSystemWatcher? _watcher;
-
-    public IObservable<AppConfig> Config => _config;
-    public AppConfig CurrentConfig => _config.Value;
+    public AppConfig CurrentConfig { get; }
 
     /// <summary>Overrides where config.yml, rules.yml, templates and logs live (used for local development).</summary>
     public const string ConfigDirEnvVar = "GNUCASHUTILS_CONFIG_DIR";
@@ -55,35 +50,16 @@ public class ConfigService : IConfigService, IDisposable
 
     private static string DefaultConfigPath() => Path.Combine(ResolveConfigDir(), "config.yml");
 
+    /// <exception cref="FileNotFoundException">There is no config.yml at the path.</exception>
     public ConfigService(string? configPath = null)
     {
-        _configPath = configPath ?? DefaultConfigPath();
-        _config = new BehaviorSubject<AppConfig>(Load(_configPath));
-
-        // Resolve symlinks so the watcher sees changes to the real file, not just the link entry
-        var resolvedPath = File.ResolveLinkTarget(_configPath, returnFinalTarget: true)?.FullName ?? _configPath;
-        var dir = Path.GetDirectoryName(resolvedPath);
-        var file = Path.GetFileName(resolvedPath);
-        if (dir != null && Directory.Exists(dir))
-        {
-            _watcher = new FileSystemWatcher(dir, file)
-            {
-                NotifyFilter = NotifyFilters.LastWrite,
-                EnableRaisingEvents = true
-            };
-
-            Observable.FromEventPattern<FileSystemEventHandler, FileSystemEventArgs>(
-                    h => _watcher.Changed += h,
-                    h => _watcher.Changed -= h)
-                .Throttle(TimeSpan.FromMilliseconds(300))
-                .Subscribe(_ => _config.OnNext(Load(_configPath)));
-        }
+        CurrentConfig = Load(configPath ?? DefaultConfigPath());
     }
 
     private static AppConfig Load(string path)
     {
         if (!File.Exists(path))
-            return new AppConfig();
+            throw new FileNotFoundException($"Config file not found: {path}", path);
 
         var yaml = File.ReadAllText(path);
         var deserializer = new DeserializerBuilder()
@@ -95,11 +71,5 @@ public class ConfigService : IConfigService, IDisposable
         if (config is { Database: { Length: > 0 } db } && !Path.IsPathRooted(db))
             config.Database = Path.GetFullPath(db, Path.GetDirectoryName(Path.GetFullPath(path))!);
         return config;
-    }
-
-    public void Dispose()
-    {
-        _watcher?.Dispose();
-        _config.Dispose();
     }
 }

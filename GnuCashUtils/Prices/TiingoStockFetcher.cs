@@ -17,8 +17,7 @@ namespace GnuCashUtils.Prices;
 
 /// <summary>
 /// <see cref="IStockFetcher"/> backed by Tiingo's end-of-day API (stocks, ETFs and mutual funds).
-/// The key comes from <c>api.tiingo.api_key</c> in config.yml and is read on every call, so edits take
-/// effect without a restart.
+/// The key comes from <c>api.tiingo.api_key</c> in config.yml, which is read once at startup.
 /// </summary>
 public class TiingoStockFetcher(HttpClient http, IConfigService config) : IStockFetcher
 {

@@ -23,7 +23,6 @@ public class PricesScreenViewModelTests
 
         public IMediator MockMediator = Substitute.For<IMediator>();
         public AppConfig Config = new() { Api = new ApiConfig { Tiingo = new TiingoConfig { ApiKey = "real-key" } } };
-        public BehaviorSubject<AppConfig>? ConfigSubject;
 
         public static List<CommodityPriceInfo> SampleCommodities() =>
         [
@@ -75,9 +74,7 @@ public class PricesScreenViewModelTests
                 .Returns(_ => Task.FromResult(SaveResult));
 
             var configService = Substitute.For<IConfigService>();
-            ConfigSubject = new BehaviorSubject<AppConfig>(Config);
-            configService.CurrentConfig.Returns(_ => ConfigSubject.Value);
-            configService.Config.Returns(ConfigSubject);
+            configService.CurrentConfig.Returns(Config);
             return new PricesScreenViewModel(MockMediator, configService);
         }
     }
@@ -116,18 +113,6 @@ public class PricesScreenViewModelTests
 
         vm.FetchDisabledReason.Should().Contain("Tiingo API key");
         (await vm.FetchCommand.CanExecute.FirstAsync()).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task FetchBecomesAvailableWhenTheKeyIsFixedInConfig()
-    {
-        _fixture.WithTiingoKey("");
-        var vm = await BuildAndLoad();
-
-        _fixture.ConfigSubject!.OnNext(new AppConfig { Api = new ApiConfig { Tiingo = new TiingoConfig { ApiKey = "real-key" } } });
-
-        vm.FetchDisabledReason.Should().BeNull();
-        (await vm.FetchCommand.CanExecute.FirstAsync()).Should().BeTrue();
     }
 
     [Fact]

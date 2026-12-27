@@ -27,6 +27,8 @@ missing or a bank entry is unusable (bad `match` regex, `headers` without `{date
 duplicate names, no account). A missing or placeholder Tiingo key doesn't stop the app; it just disables Fetch Quotes
 (and tells you why).
 
+`config.yml` is read once when the app starts, so restart after editing it. (`rules.yml` is edited from inside the app.)
+
 ### Developing
 
 The `GnuCashUtils (dev config)` launch profile (used by `dotnet run` and Rider) sets `GNUCASHUTILS_CONFIG_DIR=dev/home`,
