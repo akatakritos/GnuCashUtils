@@ -63,10 +63,10 @@ public partial class RuleRowViewModel : ReactiveValidationObject
             "the name is used by another rule");
 
         this.ValidationRule(x => x.Description, IsValidRegex,
-            description => $"description '{description.Trim()}' is not a valid regex");
+            description => $"description '{description!.Trim()}' is not a valid regex");
 
-        this.ValidationRule(x => x.MinAmount, IsBlankOrNumber, min => $"min amount '{min.Trim()}' is not a number");
-        this.ValidationRule(x => x.MaxAmount, IsBlankOrNumber, max => $"max amount '{max.Trim()}' is not a number");
+        this.ValidationRule(x => x.MinAmount, IsBlankOrNumber, min => $"min amount '{min!.Trim()}' is not a number");
+        this.ValidationRule(x => x.MaxAmount, IsBlankOrNumber, max => $"max amount '{max!.Trim()}' is not a number");
         this.ValidationRule(
             this.WhenAnyValue(x => x.MinAmount, x => x.MaxAmount, (min, max) => !(ParseAmount(min) is { } lo && ParseAmount(max) is { } hi && lo > hi)),
             "min amount is more than max amount");
