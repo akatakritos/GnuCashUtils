@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:rules="clr-namespace:GnuCashUtils.Rules"
+             xmlns:local="clr-namespace:GnuCashUtils"
+             xmlns:core="clr-namespace:GnuCashUtils.Core"
+             xmlns:controls="clr-namespace:GnuCashUtils.Core.Controls"
+             mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="500"
+             x:Class="GnuCashUtils.Rules.RulesScreen"
+             x:DataType="rules:RulesScreenViewModel"
+             Padding="8">
+
+    <DockPanel>
+        <!-- Toolbar -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0 0 0 8">
+            <controls:IconButton x:Name="AddButton" LeadingIcon="{x:Static local:FontAwesomeIcons.Plus}"
+                                 Text="Add" Command="{Binding AddRuleCommand}" />
+            <controls:IconButton x:Name="DeleteButton" LeadingIcon="{x:Static local:FontAwesomeIcons.Trash}"
+                                 Text="Delete" Command="{Binding DeleteRuleCommand}" />
+            <controls:IconButton x:Name="MoveUpButton" LeadingIcon="{x:Static local:FontAwesomeIcons.ArrowUp}"
+                                 Text="Up" Command="{Binding MoveUpCommand}"
+                                 ToolTip.Tip="The first matching rule wins: move up for higher priority" />
+            <controls:IconButton x:Name="MoveDownButton" LeadingIcon="{x:Static local:FontAwesomeIcons.ArrowDown}"
+                                 Text="Down" Command="{Binding MoveDownCommand}" />
+            <controls:IconButton x:Name="ReloadButton" LeadingIcon="{x:Static local:FontAwesomeIcons.ArrowsRotate}"
+                                 Text="Reload" Command="{Binding ReloadCommand}"
+                                 ToolTip.Tip="Discard edits and reload rules.yml" />
+            <controls:IconButton x:Name="SaveButton" Classes="accent" LeadingIcon="{x:Static local:FontAwesomeIcons.FloppyDisk}"
+                                 Text="Save" Command="{Binding SaveCommand}" />
+            <TextBlock x:Name="DirtyText" Text="Unsaved changes" IsVisible="{Binding IsDirty}"
+                       VerticalAlignment="Center" FontStyle="Italic" />
+        </StackPanel>
+
+        <!-- Footer -->
+        <StackPanel DockPanel.Dock="Bottom" Margin="0 8 0 0" Spacing="2">
+            <TextBlock x:Name="DiskProblemsText" Text="{Binding DiskProblems}" Foreground="Firebrick" TextWrapping="Wrap"
+                       IsVisible="{Binding DiskProblems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap"
+                       Text="The first matching rule wins. Every condition you fill in must match; leave the rest blank." />
+        </StackPanel>
+
+        <Grid RowDefinitions="*,Auto,Auto">
+            <!-- Read-only list: name and what the rule does, in words -->
+            <DataGrid Grid.Row="0" x:Name="RulesGrid" ItemsSource="{Binding Rules}" SelectedItem="{Binding SelectedRule}"
+                      IsReadOnly="True" CanUserSortColumns="False" CanUserReorderColumns="False"
+                      GridLinesVisibility="Horizontal" x:CompileBindings="False" MinHeight="120">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Width="32" CanUserResize="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="rules:RuleRowViewModel">
+                                <TextBlock Text="⚠" Foreground="Firebrick" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           ToolTip.Tip="{Binding Problems}"
+                                           IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="180" FontWeight="SemiBold" />
+                    <DataGridTemplateColumn Header="Rule" Width="*">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="rules:RuleRowViewModel">
+                                <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12 4" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" ResizeDirection="Rows" />
+
+            <!-- Editor for the selected rule -->
+            <Border Grid.Row="2" x:Name="EditForm" Padding="4 4 4 0" IsVisible="{Binding SelectedRule, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <StackPanel DataContext="{Binding SelectedRule}" x:DataType="rules:RuleRowViewModel" Spacing="6">
+                    <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Name" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="0" Grid.Column="1" x:Name="NameBox" Text="{Binding Name}" />
+                        <TextBlock Grid.Row="0" Grid.Column="2" Text="Bank" VerticalAlignment="Center" />
+                        <ComboBox Grid.Row="0" Grid.Column="3" x:Name="BankBox" HorizontalAlignment="Stretch" SelectedItem="{Binding Bank}"
+                                  ItemsSource="{Binding $parent[UserControl].((rules:RulesScreenViewModel)DataContext).BankChoices}"
+                                  ToolTip.Tip="Blank means any bank" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Description" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" x:Name="DescriptionBox" Text="{Binding Description}"
+                                 PlaceholderText="Regex, case-insensitive, e.g. QT|casey (blank matches any description)" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Min amount" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="2" Grid.Column="1" x:Name="MinBox" Text="{Binding MinAmount}"
+                                 PlaceholderText="Positive is money spent" />
+                        <TextBlock Grid.Row="2" Grid.Column="2" Text="Max amount" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="2" Grid.Column="3" x:Name="MaxBox" Text="{Binding MaxAmount}" />
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Set account" VerticalAlignment="Center" />
+                        <AutoCompleteBox Grid.Row="3" Grid.Column="1" x:Name="AccountBox" Text="{Binding Account}"
+                                         FilterMode="ContainsOrdinal" MinimumPrefixLength="0"
+                                         ItemsSource="{Binding $parent[UserControl].((rules:RulesScreenViewModel)DataContext).Accounts}"
+                                         ValueMemberBinding="{Binding FullName, x:DataType=core:Account}"
+                                         PlaceholderText="Expenses:Food:Groceries">
+                            <AutoCompleteBox.ItemTemplate>
+                                <DataTemplate x:DataType="core:Account">
+                                    <TextBlock Text="{Binding FullName}" />
+                                </DataTemplate>
+                            </AutoCompleteBox.ItemTemplate>
+                        </AutoCompleteBox>
+                        <TextBlock Grid.Row="3" Grid.Column="2" Text="New description" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="3" Grid.Column="3" x:Name="NewDescriptionBox" Text="{Binding NewDescription}"
+                                 PlaceholderText="Optional" />
+                    </Grid>
+                    <TextBlock x:Name="SelectedProblemsText" Text="{Binding Problems}" Foreground="Firebrick" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>
