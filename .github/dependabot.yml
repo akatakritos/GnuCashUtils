@@ -4,6 +4,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # Pinned at 12.x: v13+ moved to a commercial license
+      - dependency-name: "MediatR"
     groups:
       avalonia:
         patterns:
