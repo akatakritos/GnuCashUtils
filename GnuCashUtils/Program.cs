@@ -123,6 +123,5 @@ sealed class Program
         Log.Information("Using database {Database}", config.Database);
         if (ConfigValidator.TiingoKeyProblem(config) is { } tiingoProblem)
             Log.Warning("Fetching quotes is disabled: {Reason}", tiingoProblem);
-        Log.Information("Using database {Database}", Locator.Current.GetRequiredService<IConfigService>().CurrentConfig.Database);
     }
 }
