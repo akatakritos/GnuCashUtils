@@ -33,12 +33,6 @@ public class CliApp
 
     // Instance fields, not static: System.CommandLine records each option's parent command, so
     // sharing one Option across RootCommands built by separate Run calls would accumulate parents
-    private readonly Option<string?> _databaseOption = new("--database", "-d")
-    {
-        Description = "Path to the GnuCash sqlite file. Defaults to 'database' in config.yml",
-        Recursive = true
-    };
-
     private readonly Option<bool> _verboseOption = new("--verbose", "-v")
     {
         Description = "Show debug logging on stderr",
@@ -57,7 +51,6 @@ public class CliApp
     {
         var root = new RootCommand("GnuCashUtils. Run with no arguments to open the desktop app.")
         {
-            _databaseOption,
             _verboseOption,
             BuildAccountsCommand(),
             PricesCommand.Build(this),
@@ -70,8 +63,7 @@ public class CliApp
     public TextWriter Err => _err;
 
     /// <summary>
-    /// Builds the core services and points the connection factory at the database from
-    /// <c>--database</c> or config.yml.
+    /// Builds the core services. The database comes from config.yml (use GNUCASHUTILS_CONFIG_DIR to point at another).
     /// </summary>
     public IServiceProvider BuildServices(ParseResult parseResult)
     {
@@ -82,15 +74,13 @@ public class CliApp
         _configureServices?.Invoke(services);
         var provider = services.BuildServiceProvider();
 
-        var database = parseResult.GetValue(_databaseOption);
+        // Check here for friendly CLI errors; the connection factory would throw the same problems less politely
+        var database = provider.GetRequiredService<IConfigService>().CurrentConfig.Database;
         if (string.IsNullOrWhiteSpace(database))
-            database = provider.GetRequiredService<IConfigService>().CurrentConfig.Database;
-        if (string.IsNullOrWhiteSpace(database))
-            throw new CliException("No database given. Pass --database or set 'database' in config.yml.");
+            throw new CliException("No database configured. Set 'database' in config.yml.");
         if (!File.Exists(database))
             throw new CliException($"Database file not found: {database}");
 
-        provider.GetRequiredService<IDbConnectionFactory>().SetDatabase(database);
         Log.Debug("Using database {Database}", database);
         return provider;
     }

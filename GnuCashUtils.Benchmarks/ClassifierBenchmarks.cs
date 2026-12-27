@@ -30,8 +30,7 @@ public class ClassifierBenchmarks
         if (!File.Exists(dbPath))
             throw new FileNotFoundException($"Benchmark database not found. Set GNUCASH_BENCH_DB. Tried: {dbPath}");
 
-        _factory = new SqliteConnectionFactory();
-        _factory.SetDatabase(dbPath);
+        _factory = new SqliteConnectionFactory(dbPath);
 
         _accountStore = new AccountStore(new FetchAccountsMediator(new FetchAccounts(_factory)));
         _accountStore.Load().GetAwaiter().GetResult();

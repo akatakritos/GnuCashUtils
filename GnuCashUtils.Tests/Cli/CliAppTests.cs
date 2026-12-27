@@ -21,10 +21,11 @@ public class CliAppTests : IDisposable
     private readonly StringWriter _out = new();
     private readonly StringWriter _err = new();
     private readonly IStockFetcher _fetcher = Substitute.For<IStockFetcher>();
-    private AppConfig _config = new();
+    private readonly AppConfig _config = new();
 
     public CliAppTests()
     {
+        _config.Database = _db.Path;
         _db.WithCommodity(Usd, "CURRENCY", "USD")
             .WithCommodity("mhcax", "MutualFunds", "MHCAX", "High Yield")
             .WithCommodity("mapax", "MutualFunds", "MAPAX", "WMC Value")
@@ -65,7 +66,7 @@ public class CliAppTests : IDisposable
     [Fact]
     public async Task PricesUpdateSavesPricesAndPrintsTable()
     {
-        var exit = await Run("prices", "update", "--database", _db.Path);
+        var exit = await Run("prices", "update");
 
         exit.Should().Be(ExitCodes.Success, _err.ToString());
         PriceCount().Should().Be(3);
@@ -78,7 +79,7 @@ public class CliAppTests : IDisposable
     [Fact]
     public async Task DryRunDoesNotWrite()
     {
-        var exit = await Run("prices", "update", "--dry-run", "-d", _db.Path);
+        var exit = await Run("prices", "update", "--dry-run");
 
         exit.Should().Be(ExitCodes.Success);
         PriceCount().Should().Be(1);
@@ -88,10 +89,10 @@ public class CliAppTests : IDisposable
     [Fact]
     public async Task SecondRunSkipsExistingPrices()
     {
-        await Run("prices", "update", "-d", _db.Path);
+        await Run("prices", "update");
         _out.GetStringBuilder().Clear();
 
-        var exit = await Run("prices", "update", "-d", _db.Path);
+        var exit = await Run("prices", "update");
 
         exit.Should().Be(ExitCodes.Success);
         PriceCount().Should().Be(3);
@@ -101,7 +102,7 @@ public class CliAppTests : IDisposable
     [Fact]
     public async Task QuietPrintsNothingOnSuccess()
     {
-        var exit = await Run("prices", "update", "-q", "-d", _db.Path);
+        var exit = await Run("prices", "update", "-q");
 
         exit.Should().Be(ExitCodes.Success);
         _out.ToString().Should().BeEmpty();
@@ -113,7 +114,7 @@ public class CliAppTests : IDisposable
     {
         _db.WithLock();
 
-        var exit = await Run("prices", "update", "-d", _db.Path);
+        var exit = await Run("prices", "update");
 
         exit.Should().Be(ExitCodes.FileLocked);
         _err.ToString().Should().Contain("GnuCash has this file open");
@@ -127,7 +128,7 @@ public class CliAppTests : IDisposable
         _fetcher.GetLatestQuotes(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<StockQuote>>([new("MHCAX", QuoteDate, 5.00m)]));
 
-        var exit = await Run("prices", "update", "-q", "-d", _db.Path);
+        var exit = await Run("prices", "update", "-q");
 
         exit.Should().Be(ExitCodes.PartialSuccess);
         _err.ToString().Should().Contain("No quote for: MAPAX");
@@ -135,29 +136,20 @@ public class CliAppTests : IDisposable
     }
 
     [Fact]
-    public async Task UsesDatabaseFromConfigWhenNotGiven()
-    {
-        _config = new AppConfig { Database = _db.Path };
-
-        var exit = await Run("prices", "update", "-q");
-
-        exit.Should().Be(ExitCodes.Success, _err.ToString());
-        PriceCount().Should().Be(3);
-    }
-
-    [Fact]
     public async Task NoDatabaseConfiguredIsAnError()
     {
+        _config.Database = "";
         var exit = await Run("prices", "update");
 
         exit.Should().Be(ExitCodes.Error);
-        _err.ToString().Should().Contain("No database given");
+        _err.ToString().Should().Contain("No database configured");
     }
 
     [Fact]
     public async Task MissingDatabaseFileIsAnError()
     {
-        var exit = await Run("prices", "update", "-d", "/does/not/exist.gnucash");
+        _config.Database = "/does/not/exist.gnucash";
+        var exit = await Run("prices", "update");
 
         exit.Should().Be(ExitCodes.Error);
         _err.ToString().Should().Contain("Database file not found");
@@ -172,7 +164,7 @@ public class CliAppTests : IDisposable
             c.Execute("update accounts set parent_guid = 'root' where guid like 'acct-%'");
         }
 
-        var exit = await Run("accounts", "-d", _db.Path);
+        var exit = await Run("accounts");
 
         exit.Should().Be(ExitCodes.Success, _err.ToString());
         _out.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
