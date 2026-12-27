@@ -1,0 +1,24 @@
+# Sample config for local development. Copy this folder's files into dev/home/ (gitignored) and
+# put a scrubbed GnuCash sqlite book next to them as book.gnucash. The app never touches dev/sample.
+
+# A relative path is resolved against this file's directory. An absolute path also works.
+database: "book.gnucash"
+
+api:
+  tiingo:
+    api_key: get_your_own_key
+
+banks:
+  - name: Discover
+    match: "Discover-Statement-\\d+\\.csv$"
+    skip: 1
+    headers: "{date:MM/dd/yyyy},_,{description},{amount},_"
+    account: "Liabilities:Discover"
+    sign_convention: "credit"
+
+  - name: Bank of America
+    match: "stmt-\\d+\\.csv$"
+    skip: 7
+    headers: "{date:MM/dd/yyyy},{description},{amount},_"
+    account: "Assets:Bank of America"
+    sign_convention: "debit"
