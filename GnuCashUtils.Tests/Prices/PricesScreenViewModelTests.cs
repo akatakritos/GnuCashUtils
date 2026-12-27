@@ -22,6 +22,8 @@ public class PricesScreenViewModelTests
         public static readonly DateOnly QuoteDate = new(2026, 12, 22);
 
         public IMediator MockMediator = Substitute.For<IMediator>();
+        public AppConfig Config = new() { Api = new ApiConfig { Tiingo = new TiingoConfig { ApiKey = "real-key" } } };
+        public BehaviorSubject<AppConfig>? ConfigSubject;
 
         public static List<CommodityPriceInfo> SampleCommodities() =>
         [
@@ -47,6 +49,12 @@ public class PricesScreenViewModelTests
             return this;
         }
 
+        public Fixture WithTiingoKey(string key)
+        {
+            Config.Api.Tiingo.ApiKey = key;
+            return this;
+        }
+
         public Fixture WithSaveResult(SavePricesResult result)
         {
             SaveResult = result;
@@ -66,7 +74,11 @@ public class PricesScreenViewModelTests
             MockMediator.Send(Arg.Any<SavePrices>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult(SaveResult));
 
-            return new PricesScreenViewModel(MockMediator);
+            var configService = Substitute.For<IConfigService>();
+            ConfigSubject = new BehaviorSubject<AppConfig>(Config);
+            configService.CurrentConfig.Returns(_ => ConfigSubject.Value);
+            configService.Config.Returns(ConfigSubject);
+            return new PricesScreenViewModel(MockMediator, configService);
         }
     }
 
@@ -82,6 +94,40 @@ public class PricesScreenViewModelTests
         var vm = await BuildAndLoad();
         await vm.FetchCommand.Execute().ToTask();
         return vm;
+    }
+
+    [Fact]
+    public async Task FetchIsEnabledWithARealTiingoKey()
+    {
+        var vm = await BuildAndLoad();
+
+        vm.FetchDisabledReason.Should().BeNull();
+        (await vm.FetchCommand.CanExecute.FirstAsync()).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(ConfigValidator.PlaceholderTiingoKey)]
+    public async Task FetchIsDisabledWithTheReasonWhenTheTiingoKeyIsBogus(string key)
+    {
+        _fixture.WithTiingoKey(key);
+
+        var vm = await BuildAndLoad();
+
+        vm.FetchDisabledReason.Should().Contain("Tiingo API key");
+        (await vm.FetchCommand.CanExecute.FirstAsync()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task FetchBecomesAvailableWhenTheKeyIsFixedInConfig()
+    {
+        _fixture.WithTiingoKey("");
+        var vm = await BuildAndLoad();
+
+        _fixture.ConfigSubject!.OnNext(new AppConfig { Api = new ApiConfig { Tiingo = new TiingoConfig { ApiKey = "real-key" } } });
+
+        vm.FetchDisabledReason.Should().BeNull();
+        (await vm.FetchCommand.CanExecute.FirstAsync()).Should().BeTrue();
     }
 
     [Fact]

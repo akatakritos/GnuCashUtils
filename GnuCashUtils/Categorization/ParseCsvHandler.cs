@@ -55,9 +55,9 @@ public class ParseCsvHandler : IRequestHandler<ParseCsvRequest, List<CsvRow>>
     private static string GetFieldOrEmpty(CsvReader csv, int index) =>
         index >= 0 && index < csv.FieldCount ? csv.GetString(index) : "";
 
-    private record ColumnMapping(int DateColumnIndex, string DateFormat, int DescriptionColumnIndex, int AmountColumnIndex);
+    internal record ColumnMapping(int DateColumnIndex, string DateFormat, int DescriptionColumnIndex, int AmountColumnIndex);
 
-    private static ColumnMapping ParseHeadersDsl(string headersDsl)
+    internal static ColumnMapping ParseHeadersDsl(string headersDsl)
     {
         var parts = headersDsl.Split(',');
         int dateIndex = -1, descIndex = -1, amtIndex = -1;

@@ -55,6 +55,11 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
 
     [ObservableAsProperty] public partial bool IsBusy { get; }
 
+    /// <summary>
+    /// Why Fetch Quotes can't be used (a missing or placeholder Tiingo key), or null when it can. Follows config.yml edits.
+    /// </summary>
+    [ObservableAsProperty] public partial string? FetchDisabledReason { get; }
+
     public ReactiveCommand<Unit, List<CommodityPriceInfo>> LoadCommand { get; }
     public ReactiveCommand<Unit, IReadOnlyList<StockQuote>> FetchCommand { get; }
 
@@ -66,8 +71,17 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
 
     public ViewModelActivator Activator { get; } = new();
 
-    public PricesScreenViewModel(IMediator mediator)
+    public PricesScreenViewModel(IMediator mediator, IConfigService configService)
     {
+        // Config edits arrive on a timer thread; the initial value is set directly so it never flashes enabled
+        _fetchDisabledReasonHelper = configService.Config
+            .Select(ConfigValidator.TiingoKeyProblem)
+            .DistinctUntilChanged()
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
+            .ToProperty(this, x => x.FetchDisabledReason,
+                initialValue: ConfigValidator.TiingoKeyProblem(configService.CurrentConfig));
+        var canFetch = this.WhenAnyValue(x => x.FetchDisabledReason).Select(reason => reason == null);
+
         // Handlers do synchronous Dapper work, so run them off the UI thread
         Task<List<CommodityPriceInfo>> FetchCommodities(System.Threading.CancellationToken ct) =>
             Task.Run(() => mediator.Send(new FetchCommodities(), ct), ct);
@@ -102,7 +116,7 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
                 var symbols = Rows.Select(r => r.Symbol).ToList();
                 return Task.Run(() => mediator.Send(new FetchQuotes(symbols), ct), ct);
             },
-            hasRows.CombineLatest(idle, (rows, isIdle) => rows && isIdle));
+            hasRows.CombineLatest(idle, canFetch, (rows, isIdle, ready) => rows && isIdle && ready));
 
         SaveCommand = ReactiveCommand.CreateFromTask(async ct =>
             {
