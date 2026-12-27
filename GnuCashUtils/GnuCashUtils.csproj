@@ -28,7 +28,7 @@
         <PackageReference Include="CsvHelper" Version="34.1.0" />
         <PackageReference Include="Dapper" Version="2.1.100" />
         <PackageReference Include="Dapper.SqlBuilder" Version="2.1.100" />
-        <PackageReference Include="MediatR" Version="12.4.1" />
+        <PackageReference Include="MediatR" Version="15.0.0" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
         <PackageReference Include="DynamicData" Version="9.5.0" />
