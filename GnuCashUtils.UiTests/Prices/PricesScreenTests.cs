@@ -17,6 +17,7 @@ public class PricesScreenTests(ITestOutputHelper output)
     private static readonly DateOnly QuoteDate = new(2026, 12, 22);
 
     private readonly IMediator _mediator = Substitute.For<IMediator>();
+    private string TiingoKey = "real-key";
 
     private static List<CommodityPriceInfo> Commodities() =>
     [
@@ -46,7 +47,11 @@ public class PricesScreenTests(ITestOutputHelper output)
         _mediator.Send(Arg.Any<SavePrices>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new SavePricesResult(4, 0)));
 
-        var vm = new PricesScreenViewModel(_mediator);
+        var config = Substitute.For<IConfigService>();
+        var appConfig = new AppConfig { Api = new ApiConfig { Tiingo = new TiingoConfig { ApiKey = TiingoKey } } };
+        config.CurrentConfig.Returns(appConfig);
+        config.Config.Returns(new System.Reactive.Subjects.BehaviorSubject<AppConfig>(appConfig));
+        var vm = new PricesScreenViewModel(_mediator, config);
         var screen = new PricesScreen { ViewModel = vm };
         var window = UiTestHelpers.ShowInWindow(screen);
         UiTestHelpers.PumpUntil(() => vm.Rows.Count > 0 && !vm.IsBusy);
@@ -84,6 +89,28 @@ public class PricesScreenTests(ITestOutputHelper output)
 
         screen.Find<IconButton>("SaveButton").IsEffectivelyEnabled.Should().BeFalse();
         screen.Find<IconButton>("FetchButton").IsEffectivelyEnabled.Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public void FetchButtonDisabledWithReasonShownWhenTheTiingoKeyIsAPlaceholder()
+    {
+        TiingoKey = ConfigValidator.PlaceholderTiingoKey;
+
+        var (window, screen, _) = BuildScreen();
+        Screenshot(window, "prices-fetch-disabled");
+
+        screen.Find<IconButton>("FetchButton").IsEffectivelyEnabled.Should().BeFalse();
+        var reason = screen.Find<TextBlock>("FetchDisabledText");
+        reason.IsVisible.Should().BeTrue();
+        reason.Text.Should().Contain("placeholder");
+    }
+
+    [AvaloniaFact]
+    public void NoReasonShownWhenFetchIsAvailable()
+    {
+        var (_, screen, _) = BuildScreen();
+
+        screen.Find<TextBlock>("FetchDisabledText").IsVisible.Should().BeFalse();
     }
 
     [AvaloniaFact]

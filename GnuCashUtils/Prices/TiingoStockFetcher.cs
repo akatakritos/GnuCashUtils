@@ -29,9 +29,9 @@ public class TiingoStockFetcher(HttpClient http, IConfigService config) : IStock
     public async Task<IReadOnlyList<StockQuote>> GetLatestQuotes(IReadOnlyCollection<string> symbols,
         CancellationToken cancellationToken)
     {
+        if (ConfigValidator.TiingoKeyProblem(config.CurrentConfig) is { } problem)
+            throw new InvalidOperationException(problem);
         var apiKey = config.CurrentConfig.Api.Tiingo.ApiKey;
-        if (string.IsNullOrWhiteSpace(apiKey))
-            throw new InvalidOperationException("No Tiingo API key. Set api.tiingo.api_key in config.yml.");
 
         using var gate = new SemaphoreSlim(MaxParallelRequests);
         var tasks = symbols.Distinct().Select(async symbol =>

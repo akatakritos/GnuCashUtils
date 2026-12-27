@@ -20,7 +20,12 @@ If all goes well, this should open the GUI and let you use the tools.
 
 `config.yml`, `rules.yml`, `templates/` and `logs/` all live in one directory: `~/.config/GnuCashUtils` (or
 `$XDG_CONFIG_HOME/GnuCashUtils`). Set `GNUCASHUTILS_CONFIG_DIR` to use a different one. The `database` setting in
-`config.yml` may be absolute or relative to the config file, and the app refuses to start if the file is missing.
+`config.yml` may be absolute or relative to the config file.
+
+`config.yml` is checked at startup, and the app (GUI or CLI) refuses to start, listing every problem, if the database is
+missing or a bank entry is unusable (bad `match` regex, `headers` without `{date}`, `{description}` and `{amount}`,
+duplicate names, no account). A missing or placeholder Tiingo key doesn't stop the app; it just disables Fetch Quotes
+(and tells you why).
 
 ### Developing
 

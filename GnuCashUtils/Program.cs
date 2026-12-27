@@ -59,7 +59,19 @@ sealed class Program
             Environment.GetEnvironmentVariable(ConfigService.ConfigDirEnvVar) ?? "<unset>");
 
         var app = BuildAvaloniaApp();
-        RegisterUiServices();
+        try
+        {
+            RegisterUiServices();
+        }
+        catch (InvalidConfigException ex)
+        {
+            // Nothing to show a window for yet: say what's wrong in the log and on stderr, then stop
+            Log.Fatal("{Message}", ex.Message);
+            Console.Error.WriteLine(ex.Message);
+            Log.CloseAndFlush();
+            return 1;
+        }
+
         return app.StartWithClassicDesktopLifetime(args);
     }
 
@@ -105,8 +117,11 @@ sealed class Program
         services.UseMicrosoftDependencyResolver();
         Locator.CurrentMutable.UseSerilogFullLogger();
 
-        // Fail at startup, not on the first query, when config.yml points at a missing database
-        Locator.Current.GetRequiredService<IDbConnectionFactory>();
-        Log.Information("Using database {Database}", Locator.Current.GetRequiredService<IConfigService>().CurrentConfig.Database);
+        // Fail at startup, not on the first query or the first CSV, when config.yml is wrong
+        var config = Locator.Current.GetRequiredService<IConfigService>().CurrentConfig;
+        ConfigValidator.EnsureValid(config);
+        Log.Information("Using database {Database}", config.Database);
+        if (ConfigValidator.TiingoKeyProblem(config) is { } tiingoProblem)
+            Log.Warning("Fetching quotes is disabled: {Reason}", tiingoProblem);
     }
 }

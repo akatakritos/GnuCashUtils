@@ -74,14 +74,17 @@ public class CliApp
         _configureServices?.Invoke(services);
         var provider = services.BuildServiceProvider();
 
-        // Check here for friendly CLI errors; the connection factory would throw the same problems less politely
-        var database = provider.GetRequiredService<IConfigService>().CurrentConfig.Database;
-        if (string.IsNullOrWhiteSpace(database))
-            throw new CliException("No database configured. Set 'database' in config.yml.");
-        if (!File.Exists(database))
-            throw new CliException($"Database file not found: {database}");
+        var config = provider.GetRequiredService<IConfigService>().CurrentConfig;
+        try
+        {
+            ConfigValidator.EnsureValid(config);
+        }
+        catch (InvalidConfigException ex)
+        {
+            throw new CliException(ex.Message);
+        }
 
-        Log.Debug("Using database {Database}", database);
+        Log.Debug("Using database {Database}", config.Database);
         return provider;
     }
 

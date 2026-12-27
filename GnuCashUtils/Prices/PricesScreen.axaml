@@ -20,7 +20,9 @@
             <controls:IconButton x:Name="FetchButton"
                                  LeadingIcon="{x:Static local:FontAwesomeIcons.CloudArrowDown}"
                                  Text="Fetch Quotes"
-                                 Command="{Binding FetchCommand}" />
+                                 Command="{Binding FetchCommand}"
+                                 ToolTip.Tip="{Binding FetchDisabledReason}"
+                                 ToolTip.ShowOnDisabled="True" />
             <controls:IconButton x:Name="SaveButton"
                                  Classes="accent"
                                  LeadingIcon="{x:Static local:FontAwesomeIcons.FloppyDisk}"
@@ -33,6 +35,15 @@
             <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}"
                          Width="80" MinWidth="80" VerticalAlignment="Center" />
         </StackPanel>
+
+        <!-- Why Fetch Quotes is disabled (tooltips are easy to miss on a greyed-out button) -->
+        <TextBlock DockPanel.Dock="Top"
+                   x:Name="FetchDisabledText"
+                   Margin="0 0 0 8"
+                   Text="{Binding FetchDisabledReason}"
+                   IsVisible="{Binding FetchDisabledReason, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   Foreground="#B3261E"
+                   TextWrapping="Wrap" />
 
         <!-- Status line -->
         <TextBlock DockPanel.Dock="Bottom"
