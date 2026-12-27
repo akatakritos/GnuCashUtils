@@ -17,8 +17,8 @@ public class SqliteConnectionFactory : IDbConnectionFactory
     /// <exception cref="FileNotFoundException">The book does not exist (SQLite would silently create an empty one).</exception>
     public SqliteConnectionFactory(string path)
     {
-        if (string.IsNullOrWhiteSpace(path))
-            throw new InvalidOperationException("No database configured. Set 'database' in config.yml.");
+        ArgumentException.ThrowIfNullOrEmpty(path);
+
         if (!File.Exists(path)) throw new FileNotFoundException($"Database file does not exist: {path}", path);
         _connectionString = $"Data Source={path}";
     }

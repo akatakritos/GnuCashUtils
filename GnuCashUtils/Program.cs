@@ -107,5 +107,6 @@ sealed class Program
 
         // Fail at startup, not on the first query, when config.yml points at a missing database
         Locator.Current.GetRequiredService<IDbConnectionFactory>();
+        Log.Information("Using database {Database}", Locator.Current.GetRequiredService<IConfigService>().CurrentConfig.Database);
     }
 }
