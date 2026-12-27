@@ -20,7 +20,8 @@ public static class CoreServices
             cfg.RegisterServicesFromAssemblyContaining<Program>();
             cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
         });
-        services.AddSingleton<IDbConnectionFactory, SqliteConnectionFactory>();
+        services.AddSingleton<IDbConnectionFactory>(sp =>
+            new SqliteConnectionFactory(sp.GetRequiredService<IConfigService>().CurrentConfig.Database));
         services.AddSingleton<IConfigService, ConfigService>();
         services.AddSingleton<IRulesService, RulesService>();
         services.AddHttpClient<IStockFetcher, TiingoStockFetcher>(client =>

@@ -43,15 +43,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public ReactiveCommand<Unit, Unit> BackupCommand { get; }
 
-    public MainWindowViewModel(IDbConnectionFactory? dbConnectionFactory = null, IConfigService? configService = null,
-        IAccountStore? store = null, IToastService? toasts = null)
+    public MainWindowViewModel(IConfigService? configService = null, IAccountStore? store = null,
+        IToastService? toasts = null)
     {
         Toasts = toasts ?? Locator.Current.GetService<IToastService>() ?? new ToastService();
-        dbConnectionFactory ??= Locator.Current.GetService<IDbConnectionFactory>()!;
         configService ??= Locator.Current.GetService<IConfigService>()!;
         store ??= Locator.Current.GetService<IAccountStore>()!;
         GnuCashFile = configService!.CurrentConfig.Database;
-        dbConnectionFactory.SetDatabase(GnuCashFile);
 
         var loadAccounts = ReactiveCommand.CreateFromTask(() => store.Load());
         loadAccounts.ThrownExceptions.Subscribe(ex => _log.Error(ex, "Failed to load accounts"));

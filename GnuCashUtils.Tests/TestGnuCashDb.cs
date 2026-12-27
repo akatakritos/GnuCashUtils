@@ -33,9 +33,7 @@ public sealed class TestGnuCashDb : IDisposable
                 """);
         }
 
-        var factory = new SqliteConnectionFactory();
-        factory.SetDatabase(Path);
-        ConnectionFactory = factory;
+        ConnectionFactory = new SqliteConnectionFactory(Path);
     }
 
     public SqliteConnection Open()
