@@ -17,7 +17,7 @@
 
         <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="From:" VerticalAlignment="Center" />
-            <CalendarDatePicker x:Name="FromPicker" SelectedDate="{Binding From}" Watermark="Since the beginning" />
+            <CalendarDatePicker x:Name="FromPicker" SelectedDate="{Binding From}" PlaceholderText="Since the beginning" />
             <TextBlock Text="To:" VerticalAlignment="Center" Margin="8,0,0,0" />
             <CalendarDatePicker x:Name="ToPicker" SelectedDate="{Binding To}" />
         </StackPanel>

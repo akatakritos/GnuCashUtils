@@ -1,3 +1,4 @@
+using Avalonia.Media.Imaging;
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -66,7 +67,7 @@ public static class UiTestHelpers
         var frame = window.CaptureRenderedFrame();
         if (frame == null) return null;
         var path = Path.Combine(ScreenshotDir(), name + ".png");
-        frame.Save(path);
+        frame.Save(path, new PngBitmapEncoderOptions());
         return path;
     }
 

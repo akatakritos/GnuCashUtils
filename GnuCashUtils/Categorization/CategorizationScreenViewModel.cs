@@ -90,9 +90,8 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
 
         _source.Connect()
             .Filter(filter)
-            .Sort(Comparer<CategorizationRowViewModel>.Create((a, b) => a.CsvIndex.CompareTo(b.CsvIndex)))
             .ObserveOn(RxSchedulers.MainThreadScheduler)
-            .Bind(out _filteredRows)
+            .SortAndBind(out _filteredRows, Comparer<CategorizationRowViewModel>.Create((a, b) => a.CsvIndex.CompareTo(b.CsvIndex)))
             .Subscribe();
 
         var errorCount = _source.Connect()
@@ -231,8 +230,7 @@ public partial class CategorizationScreenViewModel : ViewModelBase, IActivatable
         StatusMessage = "";
 
         _source.Connect()
-            .Sort(Comparer<CategorizationRowViewModel>.Create((a, b) => a.CsvIndex.CompareTo(b.CsvIndex)))
-            .Bind(out _filteredRows)
+            .SortAndBind(out _filteredRows, Comparer<CategorizationRowViewModel>.Create((a, b) => a.CsvIndex.CompareTo(b.CsvIndex)))
             .Subscribe();
 
         var sampleAccounts = new List<Account>
