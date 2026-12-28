@@ -72,7 +72,7 @@ public partial class RuleRowViewModel : ReactiveValidationObject
             "min amount is more than max amount");
 
         this.ValidationRule(x => x.Bank, bank => string.IsNullOrWhiteSpace(bank) || context.BankNames.Contains(bank.Trim(), StringComparer.OrdinalIgnoreCase),
-            bank => $"unknown bank '{bank.Trim()}' (not in config.yml banks)");
+            bank => $"unknown bank '{bank!.Trim()}' (not in config.yml banks)");
 
         this.ValidationRule(x => x.Account, account => !string.IsNullOrWhiteSpace(account), "needs an account");
         this.ValidationRule(x => x.Account,
@@ -118,9 +118,9 @@ public partial class RuleRowViewModel : ReactiveValidationObject
     private static decimal? ParseAmount(string text) =>
         decimal.TryParse(text.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var value) ? value : null;
 
-    private static bool IsBlankOrNumber(string text) => string.IsNullOrWhiteSpace(text) || ParseAmount(text) is not null;
+    private static bool IsBlankOrNumber(string? text) => string.IsNullOrWhiteSpace(text) || ParseAmount(text) is not null;
 
-    private static bool IsValidRegex(string pattern)
+    private static bool IsValidRegex(string? pattern)
     {
         if (string.IsNullOrWhiteSpace(pattern)) return true;
         try
