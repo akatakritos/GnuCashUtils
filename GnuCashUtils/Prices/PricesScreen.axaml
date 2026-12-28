@@ -96,7 +96,7 @@
                                 <TextBox x:Name="ManualPriceBox"
                                          IsVisible="{Binding IsManual}"
                                          Text="{Binding ManualPriceText}"
-                                         Watermark="Enter price"
+                                         PlaceholderText="Enter price"
                                          ToolTip.Tip="No online quotes: enter today's price, or leave blank to skip"
                                          AutomationProperties.Name="{Binding Symbol, StringFormat='Price for {0}'}"
                                          MinHeight="0" Padding="6 2" TextAlignment="Right" />
