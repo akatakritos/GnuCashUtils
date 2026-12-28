@@ -41,6 +41,7 @@ public class UpdatePricesHandler(IMediator mediator) : IRequestHandler<UpdatePri
             await mediator.Send(new CheckFileLock(), cancellationToken);
 
         var commodities = (await mediator.Send(new FetchCommodities(), cancellationToken))
+            .Where(c => c.QuoteEnabled) // funds without online quotes are priced by hand in the GUI
             .Where(c => request.IncludeZeroShares || c.Shares != 0)
             .ToList();
 

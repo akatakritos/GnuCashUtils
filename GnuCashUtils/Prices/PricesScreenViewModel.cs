@@ -100,14 +100,14 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
             .Count()
             .ToProperty(this, x => x.PendingCount);
 
-        var hasRows = visibleRows.Count().StartWith(0).Select(c => c > 0);
+        var hasRows = visibleRows.Filter(x => x.QuoteEnabled).Count().StartWith(0).Select(c => c > 0);
         var idle = _busy.Select(b => !b);
 
         LoadCommand = ReactiveCommand.CreateFromTask(FetchCommodities, idle);
 
         FetchCommand = ReactiveCommand.CreateFromTask(ct =>
             {
-                var symbols = Rows.Select(r => r.Symbol).ToList();
+                var symbols = Rows.Where(r => r.QuoteEnabled).Select(r => r.Symbol).ToList();
                 return Task.Run(() => mediator.Send(new FetchQuotes(symbols), ct), ct);
             },
             hasRows.CombineLatest(idle, canFetch, (rows, isIdle, ready) => rows && isIdle && ready));
@@ -169,7 +169,7 @@ public partial class PricesScreenViewModel : ViewModelBase, IActivatableViewMode
         var bySymbol = QuoteMatcher.BySymbol(quotes);
 
         // Snapshot: changing row properties refreshes the bound collection we'd be iterating
-        var rows = Rows.ToList();
+        var rows = Rows.Where(r => r.QuoteEnabled).ToList();
         var missing = new List<string>();
         foreach (var row in rows)
         {
@@ -226,6 +226,18 @@ public partial class PriceRow : ViewModelBase
     public decimal? LastPrice { get; }
     public DateOnly? LastPriceDate { get; }
 
+    /// <summary>
+    /// False for commodities with no online quote source (e.g. a 401k collective trust): their price is typed in.
+    /// </summary>
+    public bool QuoteEnabled { get; }
+
+    public bool IsManual => !QuoteEnabled;
+
+    /// <summary>
+    /// What the user typed for a manual row. A valid positive number becomes today's price; anything else clears it.
+    /// </summary>
+    [Reactive] public partial string? ManualPriceText { get; set; }
+
     [Reactive] public partial decimal? NewPrice { get; set; }
     [Reactive] public partial DateOnly? NewPriceDate { get; set; }
     [Reactive] public partial bool Include { get; set; }
@@ -257,6 +269,29 @@ public partial class PriceRow : ViewModelBase
         Shares = info.Shares;
         LastPrice = info.LastPrice;
         LastPriceDate = info.LastPriceDate;
+        QuoteEnabled = info.QuoteEnabled;
+
+        if (!QuoteEnabled)
+        {
+            this.WhenAnyValue(x => x.ManualPriceText)
+                .Skip(1)
+                .Subscribe(text =>
+                {
+                    if (decimal.TryParse(text?.Trim().TrimStart('$'), System.Globalization.NumberStyles.Number,
+                            System.Globalization.CultureInfo.CurrentCulture, out var price) && price > 0)
+                    {
+                        NewPrice = price;
+                        NewPriceDate = DateOnly.FromDateTime(DateTime.Today);
+                        Include = true;
+                    }
+                    else
+                    {
+                        NewPrice = null;
+                        NewPriceDate = null;
+                        Include = false;
+                    }
+                });
+        }
 
         // DistinctUntilChanged: AutoRefresh on IsPending re-filters and re-sorts the grid, so only
         // announce real flips rather than every edit to an input.

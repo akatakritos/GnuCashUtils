@@ -115,6 +115,51 @@ public class PricesScreenViewModelTests
         (await vm.FetchCommand.CanExecute.FirstAsync()).Should().BeFalse();
     }
 
+    private static CommodityPriceInfo Trust() =>
+        new("trust", "FUND", "TRUST", "Collective Trust", 100m, Fixture.Usd, 10m, new DateOnly(2026, 12, 19), QuoteEnabled: false);
+
+    [Fact]
+    public async Task FetchDoesNotRequestQuotesForCommoditiesWithoutOnlineQuotes()
+    {
+        _fixture.Commodities.Add(Trust());
+        var vm = await BuildLoadAndFetch();
+
+        await _fixture.MockMediator.Received(1).Send(
+            Arg.Is<FetchQuotes>(q => !q.Symbols.Contains("TRUST") && q.Symbols.Count == 2),
+            Arg.Any<CancellationToken>());
+        vm.Rows.Single(r => r.Symbol == "TRUST").FetchError.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task TypingAPriceOnAManualRowMakesItPendingForToday()
+    {
+        _fixture.Commodities = [Trust()];
+        var vm = await BuildAndLoad();
+        var row = vm.Rows.Single();
+
+        row.ManualPriceText = "12.34";
+
+        row.NewPrice.Should().Be(12.34m);
+        row.NewPriceDate.Should().Be(DateOnly.FromDateTime(DateTime.Today));
+        row.IsPending.Should().BeTrue();
+        vm.PendingCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ClearingTheManualPriceSavesNothing()
+    {
+        _fixture.Commodities = [Trust()];
+        var vm = await BuildAndLoad();
+        var row = vm.Rows.Single();
+
+        row.ManualPriceText = "12.34";
+        row.ManualPriceText = "";
+
+        row.NewPrice.Should().BeNull();
+        row.IsPending.Should().BeFalse();
+        vm.PendingCount.Should().Be(0);
+    }
+
     [Fact]
     public async Task ActivatingLoadsCommodities()
     {

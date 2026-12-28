@@ -43,12 +43,12 @@ public sealed class TestGnuCashDb : IDisposable
         return connection;
     }
 
-    public TestGnuCashDb WithCommodity(string guid, string ns, string mnemonic, string? fullname = null)
+    public TestGnuCashDb WithCommodity(string guid, string ns, string mnemonic, string? fullname = null, bool quoteFlag = true)
     {
         using var c = Open();
         c.Execute(
-            "insert into commodities values (@guid, @ns, @mnemonic, @fullname, null, 1000, 1, 'usa', '')",
-            new { guid, ns, mnemonic, fullname });
+            "insert into commodities values (@guid, @ns, @mnemonic, @fullname, null, 1000, @quoteFlag, 'usa', '')",
+            new { guid, ns, mnemonic, fullname, quoteFlag = quoteFlag ? 1 : 0 });
         return this;
     }
 

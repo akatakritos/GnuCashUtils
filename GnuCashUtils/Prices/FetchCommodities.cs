@@ -20,7 +20,8 @@ public record CommodityPriceInfo(
     decimal Shares,
     string CurrencyGuid,
     decimal? LastPrice,
-    DateOnly? LastPriceDate);
+    DateOnly? LastPriceDate,
+    bool QuoteEnabled = true);
 
 public record FetchCommodities : IRequest<List<CommodityPriceInfo>>;
 
@@ -33,7 +34,7 @@ public class FetchCommoditiesHandler(IDbConnectionFactory dbConnectionFactory)
 
         var commodities = connection.Query<CommodityDto>(
             """
-            select c.guid, c.namespace, c.mnemonic, c.fullname,
+            select c.guid, c.namespace, c.mnemonic, c.fullname, c.quote_flag,
                    lp.currency_guid, lp.date as last_price_date, lp.value_num, lp.value_denom
             from commodities c
             left join prices lp on lp.guid = (select p.guid from prices p
@@ -71,7 +72,8 @@ public class FetchCommoditiesHandler(IDbConnectionFactory dbConnectionFactory)
             shares.GetValueOrDefault(c.Guid),
             c.CurrencyGuid ?? defaultCurrency,
             c.LastPriceDate == null ? null : PriceFraction.ToDecimal(c.ValueNum, c.ValueDenom),
-            c.LastPriceDate == null ? null : PriceFraction.FromGnuCashDate(c.LastPriceDate)
+            c.LastPriceDate == null ? null : PriceFraction.FromGnuCashDate(c.LastPriceDate),
+            c.QuoteFlag != 0
         )).ToList();
 
         return Task.FromResult(result);
@@ -83,6 +85,7 @@ public class FetchCommoditiesHandler(IDbConnectionFactory dbConnectionFactory)
         public string Namespace { get; set; } = "";
         public string Mnemonic { get; set; } = "";
         public string? Fullname { get; set; }
+        public long QuoteFlag { get; set; }
         public string? CurrencyGuid { get; set; }
         public string? LastPriceDate { get; set; }
         public long ValueNum { get; set; }

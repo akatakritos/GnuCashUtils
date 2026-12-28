@@ -72,6 +72,17 @@ public class FetchCommoditiesHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadsQuoteFlag()
+    {
+        _db.WithCommodity("trust", "FUND", "TRUST401K", "Collective Trust", quoteFlag: false);
+
+        var result = await Run();
+
+        result.Single(r => r.Symbol == "TRUST401K").QuoteEnabled.Should().BeFalse();
+        result.Single(r => r.Symbol == "MAPAX").QuoteEnabled.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task UsesFullNameAsName()
     {
         var result = await Run();

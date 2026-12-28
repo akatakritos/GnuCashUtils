@@ -92,7 +92,16 @@
                         <DataTemplate x:DataType="vm:PriceRow">
                             <Panel Margin="12 0" VerticalAlignment="Center" Background="Transparent"
                                    ToolTip.Tip="{Binding NewPriceDate, StringFormat='Close on {0}', TargetNullValue={x:Null}}">
+                                <!-- No online quotes for this commodity: type the price in. Blank saves nothing. -->
+                                <TextBox x:Name="ManualPriceBox"
+                                         IsVisible="{Binding IsManual}"
+                                         Text="{Binding ManualPriceText}"
+                                         Watermark="Enter price"
+                                         ToolTip.Tip="No online quotes: enter today's price, or leave blank to skip"
+                                         AutomationProperties.Name="{Binding Symbol, StringFormat='Price for {0}'}"
+                                         MinHeight="0" Padding="6 2" TextAlignment="Right" />
                                 <TextBlock Text="{Binding NewPrice, StringFormat={}{0:C2}}"
+                                           IsVisible="{Binding QuoteEnabled}"
                                            FontWeight="SemiBold" TextAlignment="Right" />
                                 <TextBlock Text="{Binding FetchError}"
                                            IsVisible="{Binding FetchError, Converter={x:Static ObjectConverters.IsNotNull}}"
