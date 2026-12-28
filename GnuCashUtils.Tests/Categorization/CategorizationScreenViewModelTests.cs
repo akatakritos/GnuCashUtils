@@ -133,7 +133,7 @@ public class CategorizationScreenViewModelTests
     public async Task ItPopulatesRowsFromHandlerResult()
     {
         var vm = _fixture.BuildSubject();
-        await vm.LoadCsv(Fixtures.File("sample.csv"));
+        await vm.LoadCsv(Fixtures.File("sample.csv"), TestContext.Current.CancellationToken);
 
         vm.Rows.Should().HaveCount(3);
         vm.Rows[0].Date.Should().Be(new DateOnly(2024, 1, 15));
@@ -146,7 +146,7 @@ public class CategorizationScreenViewModelTests
     {
         var vm = _fixture.BuildSubject();
         var path = Fixtures.File("sample.csv");
-        await vm.LoadCsv(path);
+        await vm.LoadCsv(path, TestContext.Current.CancellationToken);
 
         await _fixture.MockMediator.Received(1).Send(
             Arg.Is<ParseCsvRequest>(r => r.FilePath == path && r.Config == _fixture.AppConfig.Banks[0]),
@@ -158,7 +158,7 @@ public class CategorizationScreenViewModelTests
     {
         var vm = _fixture.BuildSubject();
         var path = Fixtures.File("sample.csv");
-        await vm.LoadCsv(path);
+        await vm.LoadCsv(path, TestContext.Current.CancellationToken);
 
         vm.CsvFilePath.Should().Be(path);
     }
@@ -174,7 +174,7 @@ public class CategorizationScreenViewModelTests
             ctx.SetOutput(Unit.Default);
         });
 
-        await vm.LoadCsv(Fixtures.File("sample.csv"));
+        await vm.LoadCsv(Fixtures.File("sample.csv"), TestContext.Current.CancellationToken);
 
         vm.Rows.Should().BeEmpty();
         errorMessage.Should().Contain("sample.csv");
@@ -184,7 +184,7 @@ public class CategorizationScreenViewModelTests
     public async Task FilteringMaintainsOriginalOrder()
     {
         var vm = _fixture.BuildSubject();
-        await vm.LoadCsv(Fixtures.File("sample.csv"));
+        await vm.LoadCsv(Fixtures.File("sample.csv"), TestContext.Current.CancellationToken);
 
         // "Grocery Store" is predicted to a known account → valid; others predict unknown accounts → invalid
         vm.Rows[0].Description.Should().Be("Grocery Store");
@@ -205,7 +205,7 @@ public class CategorizationScreenViewModelTests
     public async Task Filtering()
     {
         var vm = _fixture.BuildSubject();
-        await vm.LoadCsv(Fixtures.File("sample.csv"));
+        await vm.LoadCsv(Fixtures.File("sample.csv"), TestContext.Current.CancellationToken);
         vm.Rows.Should().HaveCount(3);
 
         vm.ShowOnlyErrors = true;
@@ -219,7 +219,7 @@ public class CategorizationScreenViewModelTests
     public async Task ItAppliesClassifierPredictionWhenLoadingCsv()
     {
         var vm = _fixture.BuildSubject();
-        await vm.LoadCsv(Fixtures.File("sample.csv"));
+        await vm.LoadCsv(Fixtures.File("sample.csv"), TestContext.Current.CancellationToken);
 
         var groceryRow = vm.Rows.Single(r => r.Description == "Grocery Store");
         groceryRow.SelectedAccount.Should().NotBeNull();
@@ -238,7 +238,7 @@ public class CategorizationScreenViewModelTests
         var vm = _fixture.WithRules(new Rule { Name = "Gas Station Override", Description = "Gas Station", Account = "Expenses:Groceries" })
             .BuildSubject();
 
-        await vm.LoadCsv(Fixtures.File("sample.csv"));
+        await vm.LoadCsv(Fixtures.File("sample.csv"), TestContext.Current.CancellationToken);
 
         var gasRow = vm.Rows.Single(r => r.Description == "Gas Station");
         gasRow.SelectedAccount!.FullName.Should().Be("Expenses:Groceries");
@@ -253,7 +253,7 @@ public class CategorizationScreenViewModelTests
             new Rule { Name = "first", Description = "GAS", Account = "Expenses:Groceries", NewDescription = "Gas" },
             new Rule { Name = "second", Description = "GAS", Account = "Expenses:Other" }).BuildSubject();
 
-        await vm.LoadCsv(Fixtures.File("sample.csv"));
+        await vm.LoadCsv(Fixtures.File("sample.csv"), TestContext.Current.CancellationToken);
 
         var row = vm.Rows.Single(r => r.Description == "Gas");
         row.IgnoredLabel.Should().Be("Rule: first");
@@ -266,7 +266,7 @@ public class CategorizationScreenViewModelTests
         // The sample bank is a debit bank: the CSV shows money spent as negative, rules see it as positive
         var vm = _fixture.WithRules(new Rule { Name = "big", MinAmount = 50, Account = "Expenses:Groceries" }).BuildSubject();
 
-        await vm.LoadCsv(Fixtures.File("sample.csv"));
+        await vm.LoadCsv(Fixtures.File("sample.csv"), TestContext.Current.CancellationToken);
 
         vm.Rows.Where(r => r.IgnoredLabel == "Rule: big").Select(r => r.Description).Should().Equal("Gas Station");
     }
@@ -283,7 +283,7 @@ public class CategorizationScreenViewModelTests
             ctx.SetOutput(Unit.Default);
         });
 
-        await vm.LoadCsv(Fixtures.File("sample.csv"));
+        await vm.LoadCsv(Fixtures.File("sample.csv"), TestContext.Current.CancellationToken);
 
         warning.Should().Contain("Typo Rule").And.Contain("Expenses:Automobile:Gass");
         var gasRow = vm.Rows.Single(r => r.Description == "Gas Station");
@@ -303,7 +303,7 @@ public class CategorizationScreenViewModelTests
             ctx.SetOutput(Unit.Default);
         });
 
-        await vm.LoadCsv(Fixtures.File("sample.csv"));
+        await vm.LoadCsv(Fixtures.File("sample.csv"), TestContext.Current.CancellationToken);
 
         warning.Should().Contain("rules.yml is not valid: oops");
     }

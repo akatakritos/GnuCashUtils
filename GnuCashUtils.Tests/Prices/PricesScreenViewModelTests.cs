@@ -325,7 +325,7 @@ public class PricesScreenViewModelTests
         _fixture.MockMediator.Send(Arg.Any<FetchCommodities>(), Arg.Any<CancellationToken>()).Returns(_ => reload.Task);
 
         vm.SaveCommand.Execute().Subscribe(_ => { }, _ => { });
-        await Task.Delay(20); // let SavePrices complete on the thread pool
+        await Task.Delay(20, TestContext.Current.CancellationToken); // let SavePrices complete on the thread pool
 
         vm.IsBusy.Should().BeTrue();
         (await vm.SaveCommand.CanExecute.FirstAsync()).Should().BeFalse();
