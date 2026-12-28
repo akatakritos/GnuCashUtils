@@ -8,6 +8,10 @@ This project uses a CLI ticket system for task management. Run `tk help` when yo
 
 The GUI writes Serilog output (Debug level, includes SQL queries and MediatR request logging) to a daily rolling file: `<config dir>/logs/gnucashutils-YYYYMMDD.log`. The config dir is `$GNUCASHUTILS_CONFIG_DIR` if set (the dev launch profile uses `dev/home/`, gitignored), else `$XDG_CONFIG_HOME/GnuCashUtils`, else `~/.config/GnuCashUtils`. `config.yml` and `rules.yml` live there too; sample copies for dev are in `dev/sample/`. Last 7 days are kept. When the user reports a crash or odd behaviour, read the newest file there before guessing. CLI mode logs to stderr only.
 
+## Worktrees
+
+`dev/home/` (config, rules, test database) is gitignored, so a fresh git worktree won't have it. After creating a worktree, run `just init-worktree` from inside it to copy `dev/home/` from the primary checkout (logs are skipped). Run `just` to see other common recipes (`build`, `test`, `publish`, `backup`).
+
 ## ReactiveUI gotcha: `Execute()` is cold
 
 `command.Execute()` does nothing until subscribed. For fire-and-forget use `.Execute().Subscribe(_ => { }, _ => { })` (see `MainWindowViewModel`) and log failures via `ThrownExceptions`.
