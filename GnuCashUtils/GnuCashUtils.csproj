@@ -6,7 +6,17 @@
         <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+        <!-- Bump by hand on release. The SDK appends "+<SourceRevisionId>" to AssemblyInformationalVersion. -->
+        <Version>0.1.0</Version>
     </PropertyGroup>
+
+    <!-- The SDK stamps the full 40-char sha; trim it to 7 so AssemblyInformationalVersion is "0.1.0+abc1234". -->
+    <Target Name="ShortenSourceRevisionId" AfterTargets="InitializeSourceControlInformation"
+            Condition="'$(SourceRevisionId)' != '' And $(SourceRevisionId.Length) &gt; 7">
+        <PropertyGroup>
+            <SourceRevisionId>$(SourceRevisionId.Substring(0, 7))</SourceRevisionId>
+        </PropertyGroup>
+    </Target>
 
     <ItemGroup>
         <!-- ReactiveUI's System.Reactive flavour puts ReactiveObject, ReactiveCommand etc. in this namespace -->

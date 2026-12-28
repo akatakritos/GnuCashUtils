@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="scripts/icon.svg" alt="GnuCashUtils icon" width="160">
+</p>
+
 # GnuCashUtils
 
 My personal collection of utilties for working with GnuCash. Written in C# and Avalonia.

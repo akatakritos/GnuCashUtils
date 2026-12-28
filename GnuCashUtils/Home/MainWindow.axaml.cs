@@ -18,6 +18,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     public MainWindow()
     {
         InitializeComponent();
+        Title = $"GnuCashUtils {AppVersion.Display}";
         this.WhenActivated((ContainerDisposable d) =>
         {
             d.Add(this.WhenAnyValue(x => x.ViewModel!.SelectedNavItem)

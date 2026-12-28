@@ -15,3 +15,4 @@ BenchmarkDotNet.Artifacts/
 
 # Rider Avalonia previewer mappings (per-IDE state)
 .idea/.idea.GnuCashUtils/.idea/avalonia.xml
+artifacts/
