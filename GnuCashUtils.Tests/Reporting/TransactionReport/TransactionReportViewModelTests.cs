@@ -108,7 +108,7 @@ public class TransactionReportViewModelTests
         vm.Activator.Activate().Dispose();
         pending.SetResult([new Tag("food")]);
         // The task continuation that would deliver the tags runs on the thread pool
-        await Task.Delay(100);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         vm.Tags.Should().BeEmpty();
     }

@@ -462,7 +462,7 @@ public class TaggerScreenViewModelTests
         using var activation = vm.Activator.Activate();
 
         await Eventually(() => vm.Tags.Count == 2);
-        await _fixture.MockMediator.Received(2).Send(Arg.Any<FetchTags>());
+        await _fixture.MockMediator.Received(2).Send(Arg.Any<FetchTags>(), Arg.Any<CancellationToken>());
     }
 
     private static async Task Eventually(Func<bool> condition, int timeoutMs = 2000)
@@ -471,7 +471,7 @@ public class TaggerScreenViewModelTests
         while (!condition())
         {
             if (DateTime.UtcNow > deadline) throw new TimeoutException("Condition not met before timeout");
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
     }
 
@@ -480,11 +480,11 @@ public class TaggerScreenViewModelTests
     {
         var pending = new TaskCompletionSource<HashSet<Tag>>();
         var vm = _fixture.BuildSubject();
-        _fixture.MockMediator.Send(Arg.Any<FetchTags>()).Returns(_ => pending.Task);
+        _fixture.MockMediator.Send(Arg.Any<FetchTags>(), Arg.Any<CancellationToken>()).Returns(_ => pending.Task);
 
         vm.Activator.Activate().Dispose();
         pending.SetResult([Fixture.SampleTag]);
-        await Task.Delay(100);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         vm.Tags.Should().BeEmpty();
     }
