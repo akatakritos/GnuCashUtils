@@ -1,0 +1,6 @@
+{
+  "sdk": {
+    "rollForward": "minor",
+    "allowPrerelease": true
+  }
+}
