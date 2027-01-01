@@ -1,6 +1,8 @@
 using System.Reactive.Concurrency;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using AwesomeAssertions;
 using DynamicData;
 using GnuCashUtils.Core;
@@ -94,5 +96,27 @@ public class RulesScreenTests(ITestOutputHelper output)
 
         output.WriteLine($"Screenshot: {window.SaveScreenshot("rules-3-problem")}");
         screen.Find<Button>("SaveButton").Command!.CanExecute(null).Should().BeFalse();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.Tab, "Expenses:Shopping")]
+    [InlineData(PhysicalKey.Escape, "shop")]
+    public void TabAcceptsTheHighlightedAccountAndEscapeKeepsTheTypedText(PhysicalKey key, string expected)
+    {
+        var (window, screen, vm) = BuildScreen();
+        vm.SelectedRule = vm.Rules[1];
+        var box = screen.Find<AutoCompleteBox>("AccountBox");
+        UiTestHelpers.PumpUntil(() => box.Text == "Expenses:Auto:Gas");
+
+        box.Focus(); // selects the existing text, so typing replaces it
+        UiTestHelpers.Pump();
+        window.KeyTextInput("shop");
+        UiTestHelpers.PumpUntil(() => box.IsDropDownOpen);
+        vm.Rules[1].Account.Should().Be("shop");
+
+        window.KeyPressQwerty(key, RawInputModifiers.None);
+        UiTestHelpers.Pump();
+        box.IsDropDownOpen.Should().BeFalse();
+        vm.Rules[1].Account.Should().Be(expected);
     }
 }

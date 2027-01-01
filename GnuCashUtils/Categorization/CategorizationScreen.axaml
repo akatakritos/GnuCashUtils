@@ -3,6 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:categorization="clr-namespace:GnuCashUtils.Categorization"
+        xmlns:controls="clr-namespace:GnuCashUtils.Core.Controls"
         mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="600"
         x:Class="GnuCashUtils.Categorization.CategorizationScreen"
         x:DataType="categorization:CategorizationScreenViewModel">
@@ -73,17 +74,17 @@
                     </DataGridTemplateColumn.CellTemplate>
                     <DataGridTemplateColumn.CellEditingTemplate>
                         <DataTemplate x:CompileBindings="False">
-                            <AutoCompleteBox
+                            <controls:AccountAutoCompleteBox
                                 ItemsSource="{Binding DataContext.Accounts, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                 SelectedItem="{Binding SelectedAccount}"
                                 FilterMode="ContainsOrdinal"
                                 ValueMemberBinding="{Binding FullName}">
-                                <AutoCompleteBox.ItemTemplate>
+                                <controls:AccountAutoCompleteBox.ItemTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding FullName}" />
                                     </DataTemplate>
-                                </AutoCompleteBox.ItemTemplate>
-                            </AutoCompleteBox>
+                                </controls:AccountAutoCompleteBox.ItemTemplate>
+                            </controls:AccountAutoCompleteBox>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellEditingTemplate>
                 </DataGridTemplateColumn>

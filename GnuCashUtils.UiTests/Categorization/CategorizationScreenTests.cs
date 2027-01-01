@@ -1,12 +1,18 @@
 using System.Reactive.Linq;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using AwesomeAssertions;
 using DynamicData;
 using GnuCashUtils.Categorization;
 using GnuCashUtils.Core;
+using GnuCashUtils.Core.Controls;
 using MediatR;
 using NSubstitute;
 
@@ -137,5 +143,97 @@ public class CategorizationScreenTests(ITestOutputHelper output)
         var roots = grid.ContextMenu!.Items.OfType<MenuItem>().ToList();
         roots.Select(m => m.Header).Should().Equal("Assets", "Expenses");
         roots[1].Items.OfType<MenuItem>().Select(m => m.Header).Should().Equal("Fuel", "Groceries");
+    }
+
+    /// <summary>Loads the CSV and opens the account editor on the uncategorized row.</summary>
+    private (Window Window, CategorizationRowViewModel Row, AccountAutoCompleteBox Box) EditMysteryVendorAccount()
+    {
+        var (window, screen, vm) = BuildScreen();
+        var load = vm.LoadCsv("/downloads/sample.csv");
+        UiTestHelpers.PumpUntil(() => load.IsCompleted);
+        var grid = screen.Find<DataGrid>("CsvDataGrid");
+        UiTestHelpers.PumpUntil(() => grid.VisibleRows().Count() == 3);
+
+        var row = vm.Rows.Single(r => r.Description == "Mystery Vendor");
+        row.SelectedAccount.Should().BeNull();
+        grid.Focus();
+        grid.SelectedItem = row;
+        grid.CurrentColumn = grid.Columns.Single(c => (string?)c.Header == "Account");
+        grid.BeginEdit().Should().BeTrue();
+        UiTestHelpers.Pump();
+
+        var box = grid.GetVisualDescendants().OfType<AccountAutoCompleteBox>().Single();
+        window.FocusManager!.GetFocusedElement().Should().BeOfType<TextBox>("typing should work straight away");
+        return (window, row, box);
+    }
+
+    private static void Type(Window window, string text)
+    {
+        foreach (var c in text)
+        {
+            window.KeyTextInput(c.ToString());
+            UiTestHelpers.Pump(1);
+        }
+    }
+
+    private static void Press(Window window, PhysicalKey key)
+    {
+        window.KeyPressQwerty(key, RawInputModifiers.None);
+        window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        UiTestHelpers.Pump();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.Tab)]
+    [InlineData(PhysicalKey.Enter)]
+    public void TypingHighlightsTheBestAccountAndTheKeyAcceptsIt(PhysicalKey key)
+    {
+        var (window, row, box) = EditMysteryVendorAccount();
+
+        // "e" also matches Assets:Checking and Expenses:Fuel; refining the text moves the highlight
+        Type(window, "e");
+        Type(window, "s:gro");
+        box.IsDropDownOpen.Should().BeTrue();
+        box.Text.Should().Be("es:gro", "highlighting must not replace what was typed");
+        row.SelectedAccount.Should().BeNull("nothing is accepted yet");
+        Screenshot(window, "categorization-3-account-highlight");
+
+        Press(window, key);
+        row.SelectedAccount.Should().Be(Groceries);
+        box.IsDropDownOpen.Should().BeFalse();
+        if (key == PhysicalKey.Tab) box.IsKeyboardFocusWithin.Should().BeFalse("Tab moves on");
+    }
+
+    [AvaloniaFact]
+    public void ClickingTheHighlightedAccountAcceptsIt()
+    {
+        var (window, row, box) = EditMysteryVendorAccount();
+        Type(window, "fuel");
+
+        var popup = box.GetVisualDescendants().OfType<Popup>().Single();
+        var item = popup.Child!.GetVisualDescendants().OfType<ListBoxItem>().Single();
+        item.IsSelected.Should().BeTrue();
+        var root = TopLevel.GetTopLevel(item)!;
+        var point = item.TranslatePoint(new Point(10, 5), root)!.Value;
+        root.MouseDown(point, MouseButton.Left);
+        root.MouseUp(point, MouseButton.Left);
+        UiTestHelpers.Pump();
+
+        row.SelectedAccount.Should().Be(Fuel);
+    }
+
+    [AvaloniaFact]
+    public void EscapeClosesTheListWithoutSelectingAnAccount()
+    {
+        var (window, row, box) = EditMysteryVendorAccount();
+        Type(window, "gro");
+        box.IsDropDownOpen.Should().BeTrue();
+
+        Press(window, PhysicalKey.Escape);
+        box.IsDropDownOpen.Should().BeFalse();
+        row.SelectedAccount.Should().BeNull();
+
+        Press(window, PhysicalKey.Tab);
+        row.SelectedAccount.Should().BeNull("Escape dismissed the suggestion");
     }
 }

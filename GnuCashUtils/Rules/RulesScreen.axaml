@@ -90,17 +90,17 @@
                         <TextBox Grid.Row="2" Grid.Column="3" x:Name="MaxBox" Text="{Binding MaxAmount}" />
 
                         <TextBlock Grid.Row="3" Grid.Column="0" Text="Set account" VerticalAlignment="Center" />
-                        <AutoCompleteBox Grid.Row="3" Grid.Column="1" x:Name="AccountBox" Text="{Binding Account}"
-                                         FilterMode="ContainsOrdinal" MinimumPrefixLength="0"
-                                         ItemsSource="{Binding $parent[UserControl].((rules:RulesScreenViewModel)DataContext).Accounts}"
-                                         ValueMemberBinding="{Binding FullName, x:DataType=core:Account}"
-                                         PlaceholderText="Expenses:Food:Groceries">
-                            <AutoCompleteBox.ItemTemplate>
+                        <controls:AccountAutoCompleteBox Grid.Row="3" Grid.Column="1" x:Name="AccountBox" Text="{Binding Account}"
+                                                         FilterMode="ContainsOrdinal" MinimumPrefixLength="0"
+                                                         ItemsSource="{Binding $parent[UserControl].((rules:RulesScreenViewModel)DataContext).Accounts}"
+                                                         ValueMemberBinding="{Binding FullName, x:DataType=core:Account}"
+                                                         PlaceholderText="Expenses:Food:Groceries">
+                            <controls:AccountAutoCompleteBox.ItemTemplate>
                                 <DataTemplate x:DataType="core:Account">
                                     <TextBlock Text="{Binding FullName}" />
                                 </DataTemplate>
-                            </AutoCompleteBox.ItemTemplate>
-                        </AutoCompleteBox>
+                            </controls:AccountAutoCompleteBox.ItemTemplate>
+                        </controls:AccountAutoCompleteBox>
                         <TextBlock Grid.Row="3" Grid.Column="2" Text="New description" VerticalAlignment="Center" />
                         <TextBox Grid.Row="3" Grid.Column="3" x:Name="NewDescriptionBox" Text="{Binding NewDescription}"
                                  PlaceholderText="Optional" />

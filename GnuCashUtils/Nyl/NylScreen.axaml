@@ -4,6 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:nyl="clr-namespace:GnuCashUtils.Nyl"
         xmlns:core="clr-namespace:GnuCashUtils.Core"
+        xmlns:controls="clr-namespace:GnuCashUtils.Core.Controls"
         xmlns:categorization="clr-namespace:GnuCashUtils.Categorization"
         mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="600"
         x:Class="GnuCashUtils.Nyl.NylScreen"
@@ -76,17 +77,17 @@
                     </DataGridTemplateColumn.CellTemplate>
                     <DataGridTemplateColumn.CellEditingTemplate>
                         <DataTemplate x:CompileBindings="False">
-                            <AutoCompleteBox
+                            <controls:AccountAutoCompleteBox
                                 ItemsSource="{Binding DataContext.Accounts, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                 SelectedItem="{Binding FundAccount}"
                                 FilterMode="ContainsOrdinal"
                                 ValueMemberBinding="{Binding FullName}">
-                                <AutoCompleteBox.ItemTemplate>
+                                <controls:AccountAutoCompleteBox.ItemTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding FullName}" />
                                     </DataTemplate>
-                                </AutoCompleteBox.ItemTemplate>
-                            </AutoCompleteBox>
+                                </controls:AccountAutoCompleteBox.ItemTemplate>
+                            </controls:AccountAutoCompleteBox>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellEditingTemplate>
                 </DataGridTemplateColumn>
@@ -99,17 +100,17 @@
                     </DataGridTemplateColumn.CellTemplate>
                     <DataGridTemplateColumn.CellEditingTemplate>
                         <DataTemplate x:CompileBindings="False">
-                            <AutoCompleteBox
+                            <controls:AccountAutoCompleteBox
                                 ItemsSource="{Binding DataContext.Accounts, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                 SelectedItem="{Binding OffsetAccount}"
                                 FilterMode="ContainsOrdinal"
                                 ValueMemberBinding="{Binding FullName}">
-                                <AutoCompleteBox.ItemTemplate>
+                                <controls:AccountAutoCompleteBox.ItemTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding FullName}" />
                                     </DataTemplate>
-                                </AutoCompleteBox.ItemTemplate>
-                            </AutoCompleteBox>
+                                </controls:AccountAutoCompleteBox.ItemTemplate>
+                            </controls:AccountAutoCompleteBox>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellEditingTemplate>
                 </DataGridTemplateColumn>

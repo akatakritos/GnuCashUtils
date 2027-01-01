@@ -1,5 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using AwesomeAssertions;
 using DynamicData;
 using GnuCashUtils.Core;
@@ -58,5 +60,20 @@ public class NylScreenTests(ITestOutputHelper output)
         vm.Rows[1].IsValid.Should().BeFalse();
         vm.InvalidCount.Should().Be(1);
         output.WriteLine($"Screenshot: {window.SaveScreenshot("nyl-screen")}");
+
+        // Typing in an account cell highlights the best match and Tab accepts it
+        var grid = screen.Find<DataGrid>("NylDataGrid");
+        vm.Rows[1].OffsetAccount.Should().BeNull();
+        grid.Focus();
+        grid.SelectedItem = vm.Rows[1];
+        grid.CurrentColumn = grid.Columns.Single(c => (string?)c.Header == "Offset Account");
+        grid.BeginEdit().Should().BeTrue();
+        UiTestHelpers.Pump();
+        window.KeyTextInput("divid");
+        UiTestHelpers.Pump();
+        vm.Rows[1].OffsetAccount.Should().BeNull("nothing is accepted yet");
+        window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        UiTestHelpers.Pump();
+        vm.Rows[1].OffsetAccount.Should().Be(Dividends);
     }
 }
