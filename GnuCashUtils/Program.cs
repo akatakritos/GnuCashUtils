@@ -6,6 +6,7 @@ using GnuCashUtils.Categorization;
 using GnuCashUtils.Cli;
 using GnuCashUtils.Core;
 using GnuCashUtils.Core.Toasts;
+using GnuCashUtils.Nyl;
 using GnuCashUtils.Prices;
 using GnuCashUtils.Reporting;
 using GnuCashUtils.Reporting.InvestmentReport;
@@ -93,6 +94,9 @@ sealed class Program
         services.AddTransient<IViewFor<CategorizationScreenViewModel>, CategorizationScreen>();
         services.AddTransient<CategorizationScreenViewModel>();
         
+        services.AddTransient<IViewFor<NylScreenViewModel>, NylScreen>();
+        services.AddTransient<NylScreenViewModel>();
+
         services.AddTransient<IViewFor<TaggerScreenViewModel>, TaggerScreen>();
         services.AddTransient<TaggerScreenViewModel>();
 

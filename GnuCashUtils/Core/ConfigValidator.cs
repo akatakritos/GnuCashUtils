@@ -56,7 +56,35 @@ public static class ConfigValidator
                 problems.Add($"{label}: account is required.");
         }
 
+        ValidateNyl(config.Nyl, problems);
+
         return problems;
+    }
+
+    private static void ValidateNyl(NylConfig nyl, List<string> problems)
+    {
+        if (string.IsNullOrWhiteSpace(nyl.Parent))
+            problems.Add("nyl: parent is required.");
+
+        for (var i = 0; i < nyl.Rules.Count; i++)
+        {
+            var rule = nyl.Rules[i];
+            var label = $"nyl rule #{i + 1}";
+            if (string.IsNullOrWhiteSpace(rule.Match))
+                problems.Add($"{label}: match is required.");
+            else
+                try
+                {
+                    _ = new Regex(rule.Match);
+                }
+                catch (ArgumentException ex)
+                {
+                    problems.Add($"{label}: match is not a valid regular expression ({ex.Message}).");
+                }
+
+            if (string.IsNullOrWhiteSpace(rule.Offset))
+                problems.Add($"{label}: offset is required.");
+        }
     }
 
     /// <summary>Throws <see cref="InvalidConfigException"/> when <see cref="Validate"/> finds anything.</summary>

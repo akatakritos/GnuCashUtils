@@ -25,3 +25,24 @@ banks:
     headers: "{date:MM/dd/yyyy},{description},{amount},_"
     account: "Assets:Bank of America"
     sign_convention: "debit"
+
+# New York Life fund exports. Each file is for one account: pick it from the dropdown on the NYL Import screen.
+nyl:
+  # The dropdown lists the children of this account (one per IRA/SEP/...). Each fund account is found among the chosen
+  # account's children by matching its commodity ticker to the ticker in the file.
+  parent: "Assets:Current Assets:NY Life"
+  # First rule whose regex matches the Transaction Type (case-insensitive) picks the offset account.
+  # description may use {rate} (the per-share rate NYL appends to reinvestments) and {year}.
+  rules:
+    - match: "INCOME REIN"
+      offset: "Income:Non Taxable Income:IRA Dividends"
+      description: "Income Reinvest {rate}"
+    - match: "STCG"
+      offset: "Income:Non Taxable Income:IRA Capital Gains"
+      description: "Short Term Cap Gain Reinvest {rate}"
+    - match: "CAP GAIN"
+      offset: "Income:Non Taxable Income:IRA Capital Gains"
+      description: "Cap Gain Reinvest {rate}"
+    - match: "CONTR"
+      offset: "Income:Blueprint Income"
+      description: "SEP {year} Employer Contribution"

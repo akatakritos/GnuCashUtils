@@ -1,0 +1,130 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:nyl="clr-namespace:GnuCashUtils.Nyl"
+        xmlns:core="clr-namespace:GnuCashUtils.Core"
+        xmlns:categorization="clr-namespace:GnuCashUtils.Categorization"
+        mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="600"
+        x:Class="GnuCashUtils.Nyl.NylScreen"
+        x:DataType="nyl:NylScreenViewModel">
+    <Design.DataContext>
+        <nyl:NylScreenViewModel/>
+    </Design.DataContext>
+
+    <DockPanel Margin="8">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0 0 0 8" Spacing="8">
+            <TextBlock Text="Account" VerticalAlignment="Center" />
+            <ComboBox x:Name="NylAccountBox"
+                      ItemsSource="{Binding NylAccounts}"
+                      SelectedItem="{Binding SelectedNylAccount}"
+                      MinWidth="160">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="core:Account">
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Content="Open NYL CSV" Click="OpenCsvButton_Click" />
+            <TextBlock Text="{Binding FileAccountNumbers, StringFormat='Acct {0}'}" VerticalAlignment="Center"
+                       IsVisible="{Binding FileAccountNumbers, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <CheckBox Content="Show only errors" IsChecked="{Binding ShowOnlyErrors}" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0 8 0 0">
+            <TextBlock Text="{Binding InvalidCount, StringFormat='{}{0} rows need an account'}" VerticalAlignment="Center" />
+            <Button Content="Save" Command="{Binding SaveCommand}" />
+            <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <DataGrid x:Name="NylDataGrid"
+                  ItemsSource="{Binding Rows}"
+                  CanUserReorderColumns="True"
+                  CanUserResizeColumns="True"
+                  FontSize="11"
+                  RowHeight="22">
+            <DataGrid.Styles>
+                <Style Selector="DataGridCell">
+                    <Setter Property="Padding" Value="4 1" />
+                    <Setter Property="FontSize" Value="11" />
+                    <Setter Property="MinHeight" Value="0" />
+                </Style>
+                <Style Selector="DataGridCell" x:DataType="nyl:NylRowViewModel">
+                    <Setter Property="Background" Value="{Binding IsValid, Converter={x:Static categorization:ValidToRowBrushConverter.Instance}}" />
+                </Style>
+                <Style Selector="DataGridCell.Number TextBlock">
+                    <Setter Property="TextAlignment" Value="Right" />
+                    <Setter Property="HorizontalAlignment" Value="Right" />
+                </Style>
+            </DataGrid.Styles>
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Header="" Width="40" IsReadOnly="True">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="nyl:NylRowViewModel">
+                            <TextBlock Text="{Binding StatusIcon}" ToolTip.Tip="{Binding StatusTip}"
+                                       VerticalAlignment="Center" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
+                <DataGridTextColumn Header="Date" Binding="{Binding Date, StringFormat='{}{0:yyyy-MM-dd}'}"
+                                    IsReadOnly="True" Width="110" />
+                <DataGridTextColumn Header="Fund" Binding="{Binding Ticker}" IsReadOnly="True" Width="84" />
+                <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="165" />
+
+                <DataGridTextColumn Header="Shares" Binding="{Binding Shares, StringFormat='{}{0:N3}'}"
+                                    IsReadOnly="True" Width="90" CellStyleClasses="Number" />
+                <DataGridTextColumn Header="NAV" Binding="{Binding Nav, StringFormat='{}{0:N2}'}"
+                                    IsReadOnly="True" Width="70" CellStyleClasses="Number" />
+                <DataGridTextColumn Header="Amount" Binding="{Binding Amount, StringFormat='{}{0:N2}'}"
+                                    IsReadOnly="True" Width="100" CellStyleClasses="Number" />
+
+                <DataGridTemplateColumn Header="Fund Account" Width="*" MinWidth="120">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="nyl:NylRowViewModel">
+                            <TextBlock Text="{Binding FundAccount.Name}" ToolTip.Tip="{Binding FundAccount.FullName}" VerticalAlignment="Center" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                    <DataGridTemplateColumn.CellEditingTemplate>
+                        <DataTemplate x:CompileBindings="False">
+                            <AutoCompleteBox
+                                ItemsSource="{Binding DataContext.Accounts, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                SelectedItem="{Binding FundAccount}"
+                                FilterMode="ContainsOrdinal"
+                                ValueMemberBinding="{Binding FullName}">
+                                <AutoCompleteBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding FullName}" />
+                                    </DataTemplate>
+                                </AutoCompleteBox.ItemTemplate>
+                            </AutoCompleteBox>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellEditingTemplate>
+                </DataGridTemplateColumn>
+
+                <DataGridTemplateColumn Header="Offset Account" Width="*" MinWidth="120">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="nyl:NylRowViewModel">
+                            <TextBlock Text="{Binding OffsetAccount.Name}" ToolTip.Tip="{Binding OffsetAccount.FullName}" VerticalAlignment="Center" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                    <DataGridTemplateColumn.CellEditingTemplate>
+                        <DataTemplate x:CompileBindings="False">
+                            <AutoCompleteBox
+                                ItemsSource="{Binding DataContext.Accounts, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                SelectedItem="{Binding OffsetAccount}"
+                                FilterMode="ContainsOrdinal"
+                                ValueMemberBinding="{Binding FullName}">
+                                <AutoCompleteBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding FullName}" />
+                                    </DataTemplate>
+                                </AutoCompleteBox.ItemTemplate>
+                            </AutoCompleteBox>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellEditingTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>
