@@ -15,7 +15,4 @@ public static class PricesConverters
             < 0 => Loss,
             _ => Brushes.Gray
         });
-
-    public static readonly IValueConverter IsErrorToBrush =
-        new FuncValueConverter<bool, IBrush>(isError => isError ? Loss : Brushes.DimGray);
 }

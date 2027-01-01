@@ -1,0 +1,154 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+      App-wide look, layered over FluentTheme. Colors come from the app icon (scripts/icon.svg).
+      The accent, text and window colors are in the FluentTheme palette in App.axaml.
+
+      Classes for screens to use, instead of local colors:
+        Button.accent           the screen's main action (built in to Fluent)
+        Button.flat             no background or border until hovered
+        TextBlock.error         problems and validation messages
+        TextBlock.muted         hints and status text
+        Border.card             white panel that groups controls
+        DataGrid.compact        small text and short rows, for long imports
+        DataGridCell.Number     right-aligned (set it with CellStyleClasses="Number")
+    -->
+    <Styles.Resources>
+        <ResourceDictionary>
+            <!-- Brand -->
+            <LinearGradientBrush x:Key="BrandSidebarBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Offset="0" Color="#137A44" />
+                <GradientStop Offset="1" Color="#0B4D2B" />
+            </LinearGradientBrush>
+            <SolidColorBrush x:Key="BrandHighlightBrush" Color="#5BD494" />
+            <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SurfaceBorderBrush" Color="#CFDFD6" />
+
+            <!-- Fluent overrides: shape -->
+            <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
+            <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
+
+            <!-- Fluent overrides: placeholder text (Fluent's 0.5 is too faint with our palette) -->
+            <x:Double x:Key="TextControlPlaceholderOpacity">0.8</x:Double>
+
+            <!-- Fluent overrides: default (non-accent) buttons -->
+            <SolidColorBrush x:Key="ButtonBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#E3F3EA" />
+            <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#CDEBD8" />
+            <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#EDF2EF" />
+            <SolidColorBrush x:Key="ButtonBorderBrush" Color="#B4CCBF" />
+            <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#1E9E5A" />
+            <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#137A44" />
+            <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#DCE6E0" />
+
+            <!-- Fluent overrides: DataGrid. Fluent draws selected rows at 60% opacity, 80% when hovered. -->
+            <SolidColorBrush x:Key="DataGridColumnHeaderBackgroundBrush" Color="#E3F3EA" />
+            <SolidColorBrush x:Key="DataGridColumnHeaderForegroundBrush" Color="#0F5F35" />
+            <SolidColorBrush x:Key="DataGridColumnHeaderHoveredBackgroundBrush" Color="#CDEBD8" />
+            <SolidColorBrush x:Key="DataGridColumnHeaderPressedBackgroundBrush" Color="#B5DFC6" />
+            <SolidColorBrush x:Key="DataGridGridLinesBrush" Color="#DCE8E1" />
+            <SolidColorBrush x:Key="DataGridRowHoveredBackgroundColor" Color="#F0F8F3" />
+            <SolidColorBrush x:Key="DataGridRowSelectedBackgroundBrush" Color="#8FD3AE" />
+            <SolidColorBrush x:Key="DataGridRowSelectedHoveredBackgroundBrush" Color="#8FD3AE" />
+            <SolidColorBrush x:Key="DataGridRowSelectedUnfocusedBackgroundBrush" Color="#8FD3AE" />
+            <SolidColorBrush x:Key="DataGridRowSelectedHoveredUnfocusedBackgroundBrush" Color="#8FD3AE" />
+        </ResourceDictionary>
+    </Styles.Resources>
+
+    <!-- Text -->
+    <Style Selector="TextBlock.muted">
+        <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+    </Style>
+    <!-- After .muted, so a status line can be muted and turn into an error -->
+    <Style Selector="TextBlock.error">
+        <Setter Property="Foreground" Value="{DynamicResource SystemControlErrorTextForegroundBrush}" />
+    </Style>
+
+    <!-- Buttons -->
+    <Style Selector="Button.accent">
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.flat">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <!-- Translucent, so it works on light panels and dark toasts -->
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#33808080" />
+        </Style>
+        <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#55808080" />
+        </Style>
+    </Style>
+
+    <!-- Panels -->
+    <Style Selector="Border.card">
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{DynamicResource OverlayCornerRadius}" />
+        <Setter Property="Padding" Value="10" />
+    </Style>
+
+    <!-- DataGrid -->
+    <Style Selector="DataGrid">
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{DynamicResource OverlayCornerRadius}" />
+        <Setter Property="GridLinesVisibility" Value="Horizontal" />
+        <!-- Keeps the header and rows inside the rounded corners -->
+        <Style Selector="^ /template/ Border#DataGridBorder">
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+    </Style>
+    <!-- Right-align via TextAlignment in a stretched cell. HorizontalContentAlignment=Right
+         sizes the TextBlock to its content, and recycled cells then clip longer values -->
+    <Style Selector="DataGridCell.Number TextBlock">
+        <Setter Property="TextAlignment" Value="Right" />
+    </Style>
+    <Style Selector="DataGrid.compact">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="RowHeight" Value="22" />
+        <Style Selector="^ DataGridCell">
+            <Setter Property="Padding" Value="4 1" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+    </Style>
+
+    <!-- Main window -->
+    <Style Selector="Border.top-bar">
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}" />
+        <Setter Property="BorderThickness" Value="0 0 0 1" />
+        <Setter Property="Padding" Value="8" />
+    </Style>
+    <Style Selector="ListBox.nav">
+        <Setter Property="Background" Value="{DynamicResource BrandSidebarBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Padding" Value="0 8" />
+
+        <Style Selector="^ ListBoxItem">
+            <Setter Property="Padding" Value="0 4" />
+            <Setter Property="Cursor" Value="Hand" />
+            <!-- Always there, so selecting an item doesn't shift its text -->
+            <Setter Property="BorderThickness" Value="4 0 0 0" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="^ ListBoxItem:selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource BrandHighlightBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <!-- Fluent sets hover and selection colors on the template part, so these must too -->
+        <Style Selector="^ ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="^ ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#1AFFFFFF" />
+        </Style>
+        <Style Selector="^ ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#2EFFFFFF" />
+        </Style>
+    </Style>
+</Styles>

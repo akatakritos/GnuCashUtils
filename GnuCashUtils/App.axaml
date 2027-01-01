@@ -5,8 +5,20 @@
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
     <Application.Styles>
-        <FluentTheme />
+        <!-- Base colors, from the app icon. Everything else is in Theme/AppTheme.axaml -->
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Light"
+                                       Accent="#137A44"
+                                       RegionColor="#F4F9F6"
+                                       ErrorText="#B3261E"
+                                       BaseHigh="#17251D"
+                                       BaseMedium="#5F766A"
+                                       BaseLow="#33123524" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
         <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+        <StyleInclude Source="/Theme/AppTheme.axaml"/>
     </Application.Styles>
 
     <Application.Resources>

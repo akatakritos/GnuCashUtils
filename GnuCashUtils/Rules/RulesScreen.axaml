@@ -29,14 +29,14 @@
             <controls:IconButton x:Name="SaveButton" Classes="accent" LeadingIcon="{x:Static local:FontAwesomeIcons.FloppyDisk}"
                                  Text="Save" Command="{Binding SaveCommand}" />
             <TextBlock x:Name="DirtyText" Text="Unsaved changes" IsVisible="{Binding IsDirty}"
-                       VerticalAlignment="Center" FontStyle="Italic" />
+                       VerticalAlignment="Center" FontStyle="Italic" Classes="muted" />
         </StackPanel>
 
         <!-- Footer -->
         <StackPanel DockPanel.Dock="Bottom" Margin="0 8 0 0" Spacing="2">
-            <TextBlock x:Name="DiskProblemsText" Text="{Binding DiskProblems}" Foreground="Firebrick" TextWrapping="Wrap"
+            <TextBlock x:Name="DiskProblemsText" Text="{Binding DiskProblems}" Classes="error" TextWrapping="Wrap"
                        IsVisible="{Binding DiskProblems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap"
+            <TextBlock FontSize="11" Classes="muted" TextWrapping="Wrap"
                        Text="The first matching rule wins. Every condition you fill in must match; leave the rest blank." />
         </StackPanel>
 
@@ -44,12 +44,12 @@
             <!-- Read-only list: name and what the rule does, in words -->
             <DataGrid Grid.Row="0" x:Name="RulesGrid" ItemsSource="{Binding Rules}" SelectedItem="{Binding SelectedRule}"
                       IsReadOnly="True" CanUserSortColumns="False" CanUserReorderColumns="False"
-                      GridLinesVisibility="Horizontal" x:CompileBindings="False" MinHeight="120">
+                      x:CompileBindings="False" MinHeight="120">
                 <DataGrid.Columns>
                     <DataGridTemplateColumn Width="32" CanUserResize="False">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate x:DataType="rules:RuleRowViewModel">
-                                <TextBlock Text="⚠" Foreground="Firebrick" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                <TextBlock Text="⚠" Classes="error" HorizontalAlignment="Center" VerticalAlignment="Center"
                                            ToolTip.Tip="{Binding Problems}"
                                            IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             </DataTemplate>
@@ -69,7 +69,7 @@
             <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" ResizeDirection="Rows" />
 
             <!-- Editor for the selected rule -->
-            <Border Grid.Row="2" x:Name="EditForm" Padding="4 4 4 0" IsVisible="{Binding SelectedRule, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Border Grid.Row="2" x:Name="EditForm" Classes="card" IsVisible="{Binding SelectedRule, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <StackPanel DataContext="{Binding SelectedRule}" x:DataType="rules:RuleRowViewModel" Spacing="6">
                     <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6">
                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Name" VerticalAlignment="Center" />
@@ -105,7 +105,7 @@
                         <TextBox Grid.Row="3" Grid.Column="3" x:Name="NewDescriptionBox" Text="{Binding NewDescription}"
                                  PlaceholderText="Optional" />
                     </Grid>
-                    <TextBlock x:Name="SelectedProblemsText" Text="{Binding Problems}" Foreground="Firebrick" TextWrapping="Wrap" />
+                    <TextBlock x:Name="SelectedProblemsText" Text="{Binding Problems}" Classes="error" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
         </Grid>

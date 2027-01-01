@@ -33,28 +33,17 @@
 
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0 8 0 0">
             <TextBlock Text="{Binding InvalidCount, StringFormat='{}{0} rows need an account'}" VerticalAlignment="Center" />
-            <Button Content="Save" Command="{Binding SaveCommand}" />
+            <Button Content="Save" Classes="accent" Command="{Binding SaveCommand}" />
             <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" />
         </StackPanel>
 
-        <DataGrid x:Name="NylDataGrid"
+        <DataGrid x:Name="NylDataGrid" Classes="compact"
                   ItemsSource="{Binding Rows}"
                   CanUserReorderColumns="True"
-                  CanUserResizeColumns="True"
-                  FontSize="11"
-                  RowHeight="22">
+                  CanUserResizeColumns="True">
             <DataGrid.Styles>
-                <Style Selector="DataGridCell">
-                    <Setter Property="Padding" Value="4 1" />
-                    <Setter Property="FontSize" Value="11" />
-                    <Setter Property="MinHeight" Value="0" />
-                </Style>
                 <Style Selector="DataGridCell" x:DataType="nyl:NylRowViewModel">
                     <Setter Property="Background" Value="{Binding IsValid, Converter={x:Static categorization:ValidToRowBrushConverter.Instance}}" />
-                </Style>
-                <Style Selector="DataGridCell.Number TextBlock">
-                    <Setter Property="TextAlignment" Value="Right" />
-                    <Setter Property="HorizontalAlignment" Value="Right" />
                 </Style>
             </DataGrid.Styles>
             <DataGrid.Columns>

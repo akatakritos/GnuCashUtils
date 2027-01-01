@@ -30,7 +30,7 @@
         </StackPanel>
 
         <TextBlock Text="The start date must be on or before the end date."
-                   Foreground="#B3261E"
+                   Classes="error"
                    IsVisible="{Binding !ExecuteCommand.CanExecute^}" />
     </StackPanel>
 </UserControl>

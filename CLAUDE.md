@@ -47,6 +47,12 @@ Running the executable with any arguments enters CLI mode instead of the GUI (`P
 - Return `ExitCodes` values; throw `CliException` for user-facing errors. Logs go to stderr at Error level unless `--verbose`
 - Test end-to-end with `new CliApp(stringWriterOut, stringWriterErr, services => /* replace fakes */)` and `TestGnuCashDb` — see `Cli/CliAppTests.cs`
 
+## Theme
+
+- Base colors are the FluentTheme palette in `App.axaml`; everything else (Fluent resource overrides, shared classes) is in `Theme/AppTheme.axaml`. The app is light-only
+- Don't put colors in screens. Use the classes listed at the top of `AppTheme.axaml`: `accent` on the screen's main action, `flat` buttons, `error`/`muted` text, `card` borders, `compact` DataGrids, `CellStyleClasses="Number"`
+- To restyle a built-in control, override its Fluent resource key before writing a style or template
+
 ## File Picker
 
 Use `StorageProvider.OpenFilePickerAsync` in code-behind (not ViewModel) — see `MainWindow.axaml.cs`.
@@ -79,7 +85,7 @@ When CSV/data columns are not known at compile time, create `DataGridTextColumn`
 
 ## DataGrid gotchas
 
-- Right-align numeric cells with a `DataGridCell.Number TextBlock { TextAlignment: Right }` style, not `HorizontalContentAlignment="Right"` — the latter sizes the TextBlock to its content and recycled cells then clip longer values (e.g. "$140.0")
+- Right-align numeric cells with `CellStyleClasses="Number"` (styled in `AppTheme.axaml`), not `HorizontalContentAlignment="Right"` — the latter sizes the TextBlock to its content and recycled cells then clip longer values (e.g. "$140.0")
 
 ## Dapper
 

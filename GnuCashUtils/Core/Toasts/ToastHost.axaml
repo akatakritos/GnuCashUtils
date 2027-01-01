@@ -65,7 +65,7 @@
                         <TextBlock Grid.Column="1" Text="{Binding Message}" Foreground="White"
                                    TextWrapping="Wrap" VerticalAlignment="Center" />
                         <Button Grid.Column="2" Name="DismissButton" Padding="6 2" Margin="10 0 0 0"
-                                Background="Transparent" VerticalAlignment="Top"
+                                Classes="flat" VerticalAlignment="Top"
                                 Click="OnDismissClick">
                             <TextBlock FontFamily="{StaticResource FontAwesomeIcons}" FontWeight="Black"
                                        Text="{x:Static local:FontAwesomeIcons.Xmark}" Foreground="#BBBBBB"

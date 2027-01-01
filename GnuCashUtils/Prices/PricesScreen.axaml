@@ -42,7 +42,7 @@
                    Margin="0 0 0 8"
                    Text="{Binding FetchDisabledReason}"
                    IsVisible="{Binding FetchDisabledReason, Converter={x:Static ObjectConverters.IsNotNull}}"
-                   Foreground="#B3261E"
+                   Classes="error"
                    TextWrapping="Wrap" />
 
         <!-- Status line -->
@@ -50,21 +50,14 @@
                    x:Name="StatusText"
                    Margin="0 8 0 0"
                    Text="{Binding StatusMessage}"
-                   Foreground="{Binding IsError, Converter={x:Static vm:PricesConverters.IsErrorToBrush}}"
+                   Classes="muted"
+                   Classes.error="{Binding IsError}"
                    TextWrapping="Wrap" />
 
         <DataGrid x:Name="PricesGrid"
                   ItemsSource="{Binding Rows}"
                   IsReadOnly="True"
-                  CanUserSortColumns="True"
-                  GridLinesVisibility="Horizontal">
-            <DataGrid.Styles>
-                <!-- Right-align via TextAlignment in a stretched cell. HorizontalContentAlignment=Right
-                     sizes the TextBlock to its content, and recycled cells then clip longer values -->
-                <Style Selector="DataGridCell.Number TextBlock">
-                    <Setter Property="TextAlignment" Value="Right" />
-                </Style>
-            </DataGrid.Styles>
+                  CanUserSortColumns="True">
             <DataGrid.Columns>
                 <DataGridTemplateColumn Width="44" CanUserSort="False" CanUserResize="False">
                     <!-- No header: at this width the header padding hides any content. Each checkbox
@@ -81,7 +74,7 @@
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Symbol" Binding="{Binding Symbol}" FontWeight="SemiBold" />
-                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="140" />
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="120" />
                 <DataGridTextColumn Header="Shares" Binding="{Binding Shares, StringFormat={}{0:N3}}"
                                     CellStyleClasses="Number" />
                 <DataGridTextColumn Header="Last Price" Binding="{Binding LastPrice, StringFormat={}{0:C2}}"
@@ -105,7 +98,7 @@
                                            FontWeight="SemiBold" TextAlignment="Right" />
                                 <TextBlock Text="{Binding FetchError}"
                                            IsVisible="{Binding FetchError, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                           Foreground="#B3261E" TextAlignment="Right" />
+                                           Classes="error" TextAlignment="Right" />
                             </Panel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>

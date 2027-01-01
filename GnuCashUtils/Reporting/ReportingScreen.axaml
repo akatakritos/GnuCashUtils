@@ -34,6 +34,7 @@
             <Button
                 Grid.Column="0"
                 Command="{Binding ExecuteSelectedReportCommand}"
+                Classes="accent"
                 Content="Run Report" />
         </Grid>
         
@@ -43,7 +44,7 @@
                 IsVisible="{Binding SelectedReport, Converter={x:Static ObjectConverters.IsNull}}"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
-                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                Classes="muted" />
             <reactiveUi:ViewModelViewHost
                 ViewModel="{Binding SelectedReport}"
                 IsVisible="{Binding SelectedReport, Converter={x:Static ObjectConverters.IsNotNull}}" />

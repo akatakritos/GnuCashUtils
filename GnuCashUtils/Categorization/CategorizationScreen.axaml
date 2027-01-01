@@ -19,27 +19,20 @@
                       VerticalAlignment="Center" />
         </StackPanel>
 
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0 8 0 0">
             <ProgressBar Minimum="0" Maximum="1" IsVisible="{Binding IsBuildingClassifier}" Value="{Binding BuildingProgress}" />
             <TextBlock IsVisible="{Binding !IsBuildingClassifier}" Text="{Binding InvalidCount, StringFormat='{}{0} transactions to categorize'}" VerticalAlignment="Center" />
-            <Button IsVisible="{Binding !IsBuildingClassifier}" Content="Save" Command="{Binding SaveCommand}" />
+            <Button IsVisible="{Binding !IsBuildingClassifier}" Content="Save" Classes="accent" Command="{Binding SaveCommand}" />
             <TextBlock IsVisible="{Binding !IsBuildingClassifier}" Text="{Binding StatusMessage}" VerticalAlignment="Center" />
         </StackPanel>
 
         <!-- Text columns get Fluent's 12px cell margin on both sides. Avalonia 12 clips text that doesn't fit
              (11 let it overflow), so size the icon and date columns for content + 24 + cell padding. -->
-        <DataGrid x:Name="CsvDataGrid"
+        <DataGrid x:Name="CsvDataGrid" Classes="compact"
                   ItemsSource="{Binding Rows}"
                   CanUserReorderColumns="True"
-                  CanUserResizeColumns="True"
-                  FontSize="11"
-                  RowHeight="22">
+                  CanUserResizeColumns="True">
             <DataGrid.Styles>
-                <Style Selector="DataGridCell">
-                    <Setter Property="Padding" Value="4 1" />
-                    <Setter Property="FontSize" Value="11" />
-                    <Setter Property="MinHeight" Value="0" />
-                </Style>
                 <Style Selector="DataGridCell" x:DataType="categorization:CategorizationRowViewModel">
                     <Setter Property="Background" Value="{Binding IsValid, Converter={x:Static categorization:ValidToRowBrushConverter.Instance}}" />
                 </Style>

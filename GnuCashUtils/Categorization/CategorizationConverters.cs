@@ -38,7 +38,7 @@ public class ConfidenceToColorConverter : IValueConverter
 public class ValidToRowBrushConverter : IValueConverter
 {
     public static readonly ValidToRowBrushConverter Instance = new();
-    private static readonly SolidColorBrush ValidBrush = new(Color.FromRgb(235, 235, 235));
+    private static readonly SolidColorBrush ValidBrush = new(Color.Parse("#E3F3EA"));
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         => value is true ? ValidBrush : Brushes.Transparent;

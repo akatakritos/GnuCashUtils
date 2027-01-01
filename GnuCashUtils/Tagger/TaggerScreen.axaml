@@ -35,9 +35,8 @@
 
         <Border
             DockPanel.Dock="Right"
-            Padding="9"
-            BorderBrush="Gray"
-            BorderThickness="1">
+            Margin="8 0 0 0"
+            Classes="card">
 
             <Grid Width="200" RowDefinitions="Auto * Auto" ColumnDefinitions="* *">
                 <AutoCompleteBox
@@ -68,8 +67,7 @@
                                 <Button
                                     Command="{Binding DataContext.CycleOperationCommand, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=UserControl}}"
                                     CommandParameter="{Binding}"
-                                    Background="Transparent"
-                                    BorderThickness="0"
+                                    Classes="flat"
                                     Padding="2">
                                     <controls:TagChip
                                         ChipTag="{Binding Tag}"
@@ -106,6 +104,7 @@
                     Grid.Row="2"
                     Grid.Column="1"
                     Content="Save"
+                    Classes="accent"
                     Command="{Binding SaveCommand}"
                     HorizontalAlignment="Center" />
 

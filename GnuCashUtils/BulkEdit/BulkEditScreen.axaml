@@ -35,18 +35,13 @@
                 </ComboBox.ItemTemplate>
             </controls:AccountComboBox>
             <Button
-                Content="Move" Name="MoveButton"
+                Content="Move" Name="MoveButton" Classes="accent"
                 HorizontalAlignment="Right"
                 Margin="0 0 8 0" />
 
         </StackPanel>
 
         <DataGrid Name="TransactionsGrid" ItemsSource="{Binding Transactions}" SelectionMode="Extended" >
-            <DataGrid.Styles>
-                <Style Selector="DataGridCell.CurrencyCell">
-                    <Setter Property="TextBlock.TextAlignment" Value="Right" />
-                </Style>
-            </DataGrid.Styles>
             <DataGrid.Columns>
                 <DataGridTextColumn
                     Header="Date" 
@@ -59,7 +54,7 @@
                 <DataGridTextColumn 
                     Header="Amount" 
                     Binding="{Binding Amount,StringFormat=c}"
-                    CellStyleClasses="CurrencyCell" 
+                    CellStyleClasses="Number" 
                     IsReadOnly="True"/>
             </DataGrid.Columns>
         </DataGrid>
