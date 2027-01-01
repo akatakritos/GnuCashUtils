@@ -2,16 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reactive;
-using Avalonia.Controls;
 using GnuCashUtils.BulkEdit;
 using GnuCashUtils.Categorization;
 using GnuCashUtils.Core;
 using GnuCashUtils.Core.Toasts;
+using GnuCashUtils.Nyl;
 using GnuCashUtils.Prices;
 using GnuCashUtils.Reporting;
 using GnuCashUtils.Rules;
 using GnuCashUtils.Tagger;
-using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using Serilog;
 using Splat;
@@ -28,6 +27,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [
         new("bulk-edit", "Bulk Edit", FontAwesomeIcons.PenToSquare, typeof(BulkEditScreenViewModel)),
         new("categorization", "Categorization", FontAwesomeIcons.FolderTree, typeof(CategorizationScreenViewModel)),
+        new("nyl", "NYL Import", FontAwesomeIcons.FileImport, typeof(NylScreenViewModel)),
         new("rules", "Rules", FontAwesomeIcons.ListCheck, typeof(RulesScreenViewModel)),
         new("tagger", "Tagger", FontAwesomeIcons.Tags, typeof(TaggerScreenViewModel)),
         new("reporting", "Reports", FontAwesomeIcons.ChartBar, typeof(ReportingScreenViewModel)),
