@@ -118,11 +118,3 @@ Each transaction can have multiple tags.
 ## Contributing
 
 Please open an issue before sending a PR. 
-
-## LLM-based Disclosure
-
-I've been using this project to experiment with LLM tools for development. It is **not** "vibe coded".
-Each line of production code has been written or reviwed by me and I vouch for it. If the tool doesnt generate the code
-the way I woudld have done it, I refactor, rewrite, or reprompt it. I'd say those parts were AI-typed rather than AI-written.
-
-I expect the same from contributors.
