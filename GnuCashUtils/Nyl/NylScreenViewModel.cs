@@ -40,14 +40,6 @@ public partial class NylScreenViewModel : ViewModelBase, IActivatableViewModel
     [ObservableAsProperty] public partial int InvalidCount { get; }
     [ObservableAsProperty] public partial IReadOnlyCollection<Account> Accounts { get; }
 
-    /// <summary>The children of the configured NYL parent account: one per brokerage account (IRA, SEP...).</summary>
-    [ObservableAsProperty] public partial IReadOnlyCollection<Account> NylAccounts { get; }
-
-    /// <summary>The account this file belongs to. Changing it re-resolves every row.</summary>
-    [Reactive] public partial Account? SelectedNylAccount { get; set; }
-
-    /// <summary>The account numbers found in the file, shown so you can sanity-check the dropdown choice.</summary>
-    [Reactive] public partial string FileAccountNumbers { get; set; }
     public ReactiveCommand<Unit, Unit> SaveCommand { get; }
 
     public ViewModelActivator Activator { get; } = new();
@@ -59,7 +51,6 @@ public partial class NylScreenViewModel : ViewModelBase, IActivatableViewModel
     {
         CsvFilePath = "";
         StatusMessage = "";
-        FileAccountNumbers = "";
         _configService = configService ?? Locator.Current.GetRequiredService<IConfigService>();
         _mediator = mediator ?? Locator.Current.GetRequiredService<IMediator>();
         _store = store ?? Locator.Current.GetRequiredService<IAccountStore>();
@@ -70,23 +61,10 @@ public partial class NylScreenViewModel : ViewModelBase, IActivatableViewModel
             .ToSortedCollection(x => x.FullName)
             .ToProperty(this, x => x.Accounts, initialValue: []);
 
-        _nylAccountsHelper = this.WhenAnyValue(x => x.Accounts)
-            .Select(all => (IReadOnlyCollection<Account>)all
-                .Where(a => a.Parent?.FullName == _configService.CurrentConfig.Nyl.Parent)
-                .OrderBy(a => a.Name, StringComparer.Ordinal)
-                .ToList())
-            .ToProperty(this, x => x.NylAccounts, initialValue: []);
-
         this.WhenActivated((ContainerDisposable d) =>
         {
             d.Add(_accountsHelper);
-            d.Add(_nylAccountsHelper);
         });
-
-        // Picking (or changing) the account fills in the fund account for every row
-        this.WhenAnyValue(x => x.SelectedNylAccount)
-            .Skip(1)
-            .Subscribe(_ => Resolve());
 
         var filter = this.WhenAnyValue(x => x.ShowOnlyErrors)
             .Select(onlyErrors => onlyErrors ? new Func<NylRowViewModel, bool>(row => !row.IsValid) : _ => true);
@@ -102,7 +80,11 @@ public partial class NylScreenViewModel : ViewModelBase, IActivatableViewModel
             .AutoRefresh(x => x.IsValid)
             .Filter(row => !row.IsValid)
             .Count()
-            .Publish()
+            // Count() says nothing until the filtered set changes, so a file where every row is valid never emits
+            // and Save would stay disabled. Seed it with 0, and replay so late subscribers (the Save command
+            // subscribes after InvalidCount) still see the current value.
+            .StartWith(0)
+            .Replay(1)
             .RefCount();
 
         _invalidCountHelper = errorCount.ToProperty(this, x => x.InvalidCount);
@@ -127,7 +109,7 @@ public partial class NylScreenViewModel : ViewModelBase, IActivatableViewModel
             for (var i = 0; i < _parsedRows.Count; i++)
             {
                 var csvRow = _parsedRows[i];
-                var resolution = NylResolver.Resolve(csvRow, config, SelectedNylAccount, accounts, _fundTickers);
+                var resolution = NylResolver.Resolve(csvRow, config, accounts, _fundTickers);
                 updater.AddOrUpdate(new NylRowViewModel(i, csvRow, resolution));
             }
         });
@@ -162,7 +144,6 @@ public partial class NylScreenViewModel : ViewModelBase, IActivatableViewModel
         CsvFilePath = filePath;
         _parsedRows = parsed.Rows;
         _fundTickers = fundTickers;
-        FileAccountNumbers = string.Join(", ", parsed.Rows.Select(r => "****" + r.AccountNumber).Distinct());
         Resolve();
 
         _log.Information("Loaded {Count} NYL rows from {FilePath} ({Problems} unreadable lines)", parsed.Rows.Count,
@@ -183,14 +164,12 @@ public partial class NylScreenViewModel : ViewModelBase, IActivatableViewModel
         _mediator = null!;
         _configService = null!;
         _store = null!;
-        FileAccountNumbers = "****1111";
         CsvFilePath = "/Users/demo/Downloads/historyDownload-4.csv";
         StatusMessage = "";
         _source.Connect()
             .SortAndBind(out _filteredRows, Comparer<NylRowViewModel>.Create((a, b) => a.Index.CompareTo(b.Index)))
             .Subscribe();
         _accountsHelper = Observable.Return((IReadOnlyCollection<Account>)[]).ToProperty(this, x => x.Accounts);
-        _nylAccountsHelper = Observable.Return((IReadOnlyCollection<Account>)[]).ToProperty(this, x => x.NylAccounts);
         _invalidCountHelper = Observable.Return(0).ToProperty(this, x => x.InvalidCount);
         SaveCommand = ReactiveCommand.Create(() => { });
     }

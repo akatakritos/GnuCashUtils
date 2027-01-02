@@ -23,23 +23,34 @@ banks:
     account: "Assets:Bank of America"
     sign_convention: "debit"
 
-# New York Life fund exports. Each file is for one account: pick it from the dropdown on the NYL Import screen.
+# New York Life fund exports. One file can cover several NY Life accounts. Each row is routed by the account number in the
+# file ("Acct#: ****4182") and the fund ticker, not by a filename match.
 nyl:
-  # The dropdown lists the children of this account (one per IRA/SEP/...). Each fund account is found among the chosen
-  # account's children by matching its commodity ticker to the ticker in the file.
+  # The children of this account are your NY Life accounts (IRA, SEP, ...). Set each one's GnuCash "Account Code" to its
+  # NYL account number; a row matches the account whose code ENDS WITH the digits in the file. The fund is then the
+  # child of that account whose commodity ticker matches the row.
   parent: "Assets:Current Assets:NY Life"
-  # First rule whose regex matches the Transaction Type (case-insensitive) picks the offset account.
-  # description may use {rate} (the per-share rate NYL appends to reinvestments) and {year}.
-  rules:
-    - match: "INCOME REIN"
-      offset: "Income:Non Taxable Income:IRA Dividends"
-      description: "Income Reinvest {rate}"
-    - match: "STCG"
-      offset: "Income:Non Taxable Income:IRA Capital Gains"
-      description: "Short Term Cap Gain Reinvest {rate}"
-    - match: "CAP GAIN"
-      offset: "Income:Non Taxable Income:IRA Capital Gains"
-      description: "Cap Gain Reinvest {rate}"
-    - match: "CONTR"
-      offset: "Income:Blueprint Income"
-      description: "SEP {year} Employer Contribution"
+  # One entry per NY Life account, keyed by its name (as shown in GnuCash). Each names the account on the other side of each kind of
+  # purchase (full GnuCash account names). All four are required; use the same account for several if you like.
+  #   dividends            INCOME REINVEST rows
+  #   purchases            contribution and automatic purchase rows: income, or a cash/suspense account that holds
+  #                        money between the checking withdrawal and the purchase
+  #   long_term_cap_gains  CAP GAIN REIN rows
+  #   short_term_cap_gains STCG REIN rows
+  accounts:
+    "IRA":
+      dividends: "Income:Non Taxable Income:IRA Dividends"
+      purchases: "Assets:Current Assets:NY Life"
+      long_term_cap_gains: "Income:Non Taxable Income:IRA Capital Gains"
+      short_term_cap_gains: "Income:Non Taxable Income:IRA Capital Gains"
+    "SEP":
+      dividends: "Income:Non Taxable Income:IRA Dividends"
+      purchases: "Income:Employer Contributions"
+      long_term_cap_gains: "Income:Non Taxable Income:IRA Capital Gains"
+      short_term_cap_gains: "Income:Non Taxable Income:IRA Capital Gains"
+    "Taxable":
+      dividends: "Income:Dividends"
+      purchases: "Assets:Current Assets:NY Life"
+      long_term_cap_gains: "Income:Capital Gains"
+      short_term_cap_gains: "Income:Capital Gains"
+  # Transaction descriptions are passed through exactly as they appear in the file (e.g. "INCOME REINVEST 0.24404").

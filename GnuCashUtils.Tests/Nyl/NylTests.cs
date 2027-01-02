@@ -49,6 +49,15 @@ public class NylCsvParserTests
     }
 
     [Fact]
+    public async Task ItKeepsTheTransactionTypeExactlyAsWrittenIncludingTheRate()
+    {
+        var rows = (await Parse("nyl-sep.csv")).Rows;
+
+        rows[0].RawType.Should().Be("INCOME REINVEST 0.24404");
+        rows[3].RawType.Should().Be("2026 EMPLOYER CONTR -ACH");
+    }
+
+    [Fact]
     public async Task ItReadsEveryFundInAMultiFundFile()
     {
         var rows = (await Parse("nyl-ira.csv")).Rows;
@@ -115,20 +124,30 @@ public class NylCsvParserTests
 
 public class NylResolverTests
 {
-    private static readonly Account Sep = new() { Guid = "sep", Name = "SEP", FullName = "Assets:Retirement:SEP" };
+    private static readonly Account Root = new() { Guid = "root", Name = "Retirement", FullName = "Assets:Retirement" };
+    private static readonly Account Sep = new() { Guid = "sep", Name = "SEP", FullName = "Assets:Retirement:SEP", Code = "57001111", Parent = Root };
+    private static readonly Account Ira = new() { Guid = "ira", Name = "IRA", FullName = "Assets:Retirement:IRA", Code = "57002222", Parent = Root };
     private static readonly Account Fund = new() { Guid = "moeax", Name = "M-NYLI Growth", FullName = "Assets:Retirement:SEP:M-NYLI Growth", Parent = Sep };
     private static readonly Account Dividends = new() { Guid = "div", Name = "IRA Dividends", FullName = "Income:IRA Dividends" };
     private static readonly Account Gains = new() { Guid = "gains", Name = "IRA Capital Gains", FullName = "Income:IRA Capital Gains" };
 
+    private static readonly Account Cash = new() { Guid = "cash", Name = "NY Life", FullName = "Assets:NY Life" };
+    private static readonly Account Contributions = new() { Guid = "contr", Name = "Contributions", FullName = "Income:Contributions" };
+    private static readonly Account LongGains = new() { Guid = "lt", Name = "LT Gains", FullName = "Income:LT Gains" };
+
     private static readonly NylConfig Config = new()
     {
-        Rules =
-        [
-            new() { Match = "INCOME REIN", Offset = "Income:IRA Dividends", Description = "Income Reinvest {rate}" },
-            new() { Match = "STCG", Offset = "Income:IRA Capital Gains", Description = "STCG {rate}" },
-            new() { Match = "CAP GAIN", Offset = "Income:IRA Capital Gains" },
-            new() { Match = "CONTR", Offset = "Income:IRA Dividends", Description = "SEP {year} Employer Contribution" },
-        ]
+        Parent = "Assets:Retirement",
+        Accounts =
+        {
+            ["SEP"] = new()
+            {
+                Dividends = "Income:IRA Dividends",
+                Purchases = "Income:Contributions",
+                LongTermCapGains = "Income:LT Gains",
+                ShortTermCapGains = "Income:IRA Capital Gains",
+            },
+        },
     };
 
     private static readonly IReadOnlyDictionary<string, string> Tickers = new Dictionary<string, string> { ["moeax"] = "MOEAX" };
@@ -138,8 +157,9 @@ public class NylResolverTests
     private static NylCsvRow Row(string type = "INCOME REINVEST", decimal? rate = 0.24404m, string acct = "1111", string ticker = "MOEAX") =>
         new(2, new DateOnly(2026, 12, 30), "Fund", ticker, acct, type, rate, 40.831m, 16.08m, 656.57m);
 
-    private static NylResolution Resolve(NylCsvRow row, bool noAccount = false) =>
-        NylResolver.Resolve(row, Config, noAccount ? null : Sep, [Sep, Fund, Dividends, Gains], Tickers);
+    private static readonly Account[] Book = [Root, Sep, Ira, Fund, Dividends, Gains, Cash, Contributions, LongGains];
+
+    private static NylResolution Resolve(NylCsvRow row) => NylResolver.Resolve(row, Config, Book, Tickers);
 
     [Fact]
     public void ItFindsTheFundByAccountNumberAndTicker()
@@ -154,26 +174,27 @@ public class NylResolverTests
     [Theory]
     [InlineData("INCOME REINVEST", "Income:IRA Dividends")]
     [InlineData("STCG REIN", "Income:IRA Capital Gains")]
-    [InlineData("CAP GAIN REIN", "Income:IRA Capital Gains")]
-    [InlineData("2026 EMPLOYER CONTR -ACH", "Income:IRA Dividends")]
-    public void ItPicksTheOffsetFromTheTransactionType(string type, string expected) =>
+    [InlineData("CAP GAIN REIN", "Income:LT Gains")]
+    [InlineData("2026 EMPLOYER CONTR -ACH", "Income:Contributions")]
+    public void ItPicksTheOffsetFromTheKindOfTransactionForTheChosenAccount(string type, string expected) =>
         Resolve(Row(type)).Offset!.FullName.Should().Be(expected);
 
     [Fact]
-    public void ItBuildsDescriptionsFromTheRuleTemplate()
+    public void ItUsesTheTransactionTypeFromTheFileAsTheDescription()
     {
-        Resolve(Row()).Description.Should().Be("Income Reinvest 0.24404");
-        Resolve(Row("2026 EMPLOYER CONTR -ACH", null)).Description.Should().Be("SEP 2026 Employer Contribution");
-        Resolve(Row("CAP GAIN REIN")).Description.Should().Be("CAP GAIN REIN"); // no template: keep the type
+        var row = Row("INCOME REINVEST", 0.24404m) with { RawType = "INCOME REINVEST 0.24404" };
+
+        Resolve(row).Description.Should().Be("INCOME REINVEST 0.24404");
     }
 
     [Fact]
     public void ItLeavesUnknownThingsNullWithAProblemInsteadOfGuessing()
     {
-        var noAccount = Resolve(Row(), noAccount: true);
-        noAccount.Fund.Should().BeNull();
-        noAccount.Offset.Should().BeSameAs(Dividends, "the offset doesn't depend on which NYL account is chosen");
-        noAccount.Problems.Should().ContainSingle().Which.Should().Contain("Select");
+        var unknownAccount = Resolve(Row(acct: "9999"));
+        unknownAccount.NylAccount.Should().BeNull();
+        unknownAccount.Fund.Should().BeNull();
+        unknownAccount.Offset.Should().BeNull();
+        unknownAccount.Problems.Should().ContainSingle().Which.Should().Contain("9999");
 
         var unknownTicker = Resolve(Row(ticker: "ZZZZZ"));
         unknownTicker.Fund.Should().BeNull();
@@ -183,6 +204,73 @@ public class NylResolverTests
         unknownType.Offset.Should().BeNull();
         unknownType.Problems.Should().ContainSingle().Which.Should().Contain("SOMETHING NEW");
     }
+
+    [Fact]
+    public void ItFindsTheNylAccountFromTheEndOfItsAccountCode()
+    {
+        Resolve(Row(acct: "1111")).NylAccount.Should().BeSameAs(Sep);
+        Resolve(Row(acct: "2222")).NylAccount.Should().BeSameAs(Ira);
+    }
+
+    [Fact]
+    public void ItDoesNotUseAccountsWithoutACodeOrOutsideTheParent()
+    {
+        var noCode = new Account { Guid = "n", Name = "NoCode", FullName = "Assets:Retirement:NoCode", Parent = Root };
+        var elsewhere = new Account { Guid = "e", Name = "Elsewhere", FullName = "Assets:Other:Elsewhere", Code = "57009999" };
+
+        NylResolver.Resolve(Row(acct: "9999"), Config, [Root, noCode, elsewhere], Tickers)
+            .NylAccount.Should().BeNull();
+    }
+
+    [Fact]
+    public void ItRefusesToGuessWhenTwoAccountsShareTheSameEnding()
+    {
+        var twin = new Account { Guid = "t", Name = "Twin", FullName = "Assets:Retirement:Twin", Code = "99991111", Parent = Root };
+
+        var r = NylResolver.Resolve(Row(), Config, [Root, Sep, twin], Tickers);
+
+        r.NylAccount.Should().BeNull();
+        r.Problems.Should().ContainSingle().Which.Should().Contain("2 accounts");
+    }
+
+    [Fact]
+    public void ItReportsAnAccountThatIsNotConfigured()
+    {
+        var r = Resolve(Row(acct: "2222"));
+
+        r.NylAccount.Should().BeSameAs(Ira);
+        r.Offset.Should().BeNull();
+        r.Problems.Should().Contain(p => p.Contains("IRA") && p.Contains("nyl.accounts"));
+    }
+
+    [Fact]
+    public void ItReportsAnOffsetThatIsMissingFromTheBook()
+    {
+        var r = NylResolver.Resolve(Row("CAP GAIN REIN"), Config, [Root, Sep, Fund], Tickers);
+
+        r.Offset.Should().BeNull();
+        r.Problems.Should().ContainSingle().Which.Should().Contain("Income:LT Gains");
+    }
+}
+
+public class NylKindTests
+{
+    [Theory]
+    [InlineData("INCOME REINVEST", NylKind.Dividends)]
+    [InlineData("STCG REIN", NylKind.ShortTermCapGains)]
+    [InlineData("CAP GAIN REIN", NylKind.LongTermCapGains)]
+    [InlineData("2026 EMPLOYER CONTR -ACH", NylKind.Purchases)]
+    [InlineData("Automatic Purchase -ACH", NylKind.Purchases)]
+    [InlineData("2026 Participant Cont -ACH", NylKind.Purchases)]
+    [InlineData("2026 Employee Contribution", NylKind.Purchases)]
+    public void ItClassifiesTheTransactionTypesInTheExports(string type, NylKind expected) =>
+        NylKinds.Classify(type).Should().Be(expected);
+
+    [Theory]
+    [InlineData("SOMETHING NEW")]
+    [InlineData("CONTINUING EDUCATION")] // starts with CONT but isn't a contribution
+    public void ItDoesNotClassifySomethingItDoesNotKnow(string type) =>
+        NylKinds.Classify(type).Should().BeNull();
 }
 
 public class FetchFundAccountsHandlerTests : IDisposable
@@ -242,7 +330,7 @@ public class WriteNylCsvHandlerTests : IDisposable
 public class NylScreenViewModelTests
 {
     private static readonly Account Root = new() { Guid = "root", Name = "Retirement", FullName = "Assets:Retirement" };
-    private static readonly Account Sep = new() { Guid = "sep", Name = "SEP", FullName = "Assets:Retirement:SEP", Parent = Root };
+    private static readonly Account Sep = new() { Guid = "sep", Name = "SEP", FullName = "Assets:Retirement:SEP", Code = "57001111", Parent = Root };
     private static readonly Account Fund = new() { Guid = "moeax", Name = "Fund", FullName = "Assets:Retirement:SEP:Fund", Parent = Sep };
     private static readonly Account Dividends = new() { Guid = "div", Name = "Dividends", FullName = "Income:Dividends" };
     private static readonly Account Other = new() { Guid = "other", Name = "Other", FullName = "Income:Other" };
@@ -263,7 +351,7 @@ public class NylScreenViewModelTests
             Nyl = new NylConfig
             {
                 Parent = Root.FullName,
-                Rules = [new NylRuleConfig { Match = "INCOME", Offset = Dividends.FullName }]
+                Accounts = { ["SEP"] = new() { Dividends = Dividends.FullName, Purchases = Other.FullName, LongTermCapGains = Other.FullName, ShortTermCapGains = Other.FullName } }
             }
         });
 
@@ -275,7 +363,6 @@ public class NylScreenViewModelTests
         var vm = new NylScreenViewModel(mediator, config, store);
         vm.ShowError.RegisterHandler(ctx => ctx.SetOutput(Unit.Default));
         vm.Activator.Activate();
-        vm.SelectedNylAccount = Sep;
         return vm;
     }
 
@@ -296,28 +383,16 @@ public class NylScreenViewModelTests
     }
 
     [Fact]
-    public async Task ItReResolvesTheFundsWhenTheAccountChanges()
+    public async Task ItRoutesEachRowToTheAccountItsNumberBelongsTo()
     {
-        var vm = Build(Row("INCOME REINVEST"));
-        vm.SelectedNylAccount = null;
+        var vm = Build(Row("INCOME REINVEST"), Row("INCOME REINVEST", "9999"));
         await vm.LoadCsv("x.csv", TestContext.Current.CancellationToken);
-        vm.Rows[0].FundAccount.Should().BeNull();
-        vm.Rows[0].ProblemText.Should().Contain("Select");
 
-        vm.SelectedNylAccount = Sep;
-
+        vm.Rows[0].NylAccountName.Should().Be("SEP");
         vm.Rows[0].FundAccount.Should().BeSameAs(Fund);
-        vm.Rows[0].IsValid.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task ItOffersTheChildrenOfTheConfiguredParentAndShowsTheFilesAccountNumbers()
-    {
-        var vm = Build(Row("INCOME REINVEST"));
-        await vm.LoadCsv("x.csv", TestContext.Current.CancellationToken);
-
-        vm.NylAccounts.Should().Equal(Sep);
-        vm.FileAccountNumbers.Should().Be("****1111");
+        vm.Rows[1].NylAccountName.Should().BeEmpty();
+        vm.Rows[1].IsValid.Should().BeFalse();
+        vm.Rows[1].ProblemText.Should().Contain("9999");
     }
 
     [Fact]
@@ -346,11 +421,21 @@ public class NylScreenViewModelTests
     {
         var vm = Build(Row("MYSTERY"));
         await vm.LoadCsv("x.csv", TestContext.Current.CancellationToken);
-        vm.Rows[0].StatusTip.Should().Contain("MYSTERY").And.Contain("No rule");
+        vm.Rows[0].StatusTip.Should().Contain("MYSTERY").And.Contain("Unrecognised");
 
         vm.Rows[0].OffsetAccount = Other;
 
-        vm.Rows[0].StatusTip.Should().NotContain("No rule");
+        vm.Rows[0].StatusTip.Should().NotContain("Unrecognised");
+    }
+
+    [Fact]
+    public async Task ItCanSaveWhenEveryRowResolvedOnItsOwn()
+    {
+        var vm = Build(Row("INCOME REINVEST"));
+        await vm.LoadCsv("x.csv", TestContext.Current.CancellationToken);
+
+        vm.InvalidCount.Should().Be(0);
+        (await vm.SaveCommand.CanExecute.FirstAsync()).Should().BeTrue();
     }
 
     [Fact]

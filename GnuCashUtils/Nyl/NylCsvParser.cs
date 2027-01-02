@@ -14,6 +14,7 @@ namespace GnuCashUtils.Nyl;
 /// <summary>One purchase line from a New York Life history download.</summary>
 /// <param name="TransactionType">The type with any trailing per-share rate removed, e.g. "INCOME REINVEST".</param>
 /// <param name="Rate">The per-share distribution rate that NYL appends to reinvestment types, if any.</param>
+/// <param name="RawType">The Transaction Type column exactly as the file has it, rate included. Used as the description.</param>
 public record NylCsvRow(
     int RowNumber,
     DateOnly Date,
@@ -24,7 +25,8 @@ public record NylCsvRow(
     decimal? Rate,
     decimal Shares,
     decimal Nav,
-    decimal Amount);
+    decimal Amount,
+    string RawType = "");
 
 /// <param name="Problems">Lines that looked like data (they start with a date) but couldn't be understood.</param>
 public record NylParseResult(IReadOnlyList<NylCsvRow> Rows, IReadOnlyList<string> Problems);
@@ -118,7 +120,7 @@ public static class NylCsvParser
                 : null;
 
             rows.Add(new NylCsvRow(rowNumber, date, fund.Groups["name"].Value.Trim(), fund.Groups["ticker"].Value,
-                fund.Groups["acct"].Value, type.Groups["type"].Value.Trim(), rate, shares, nav, amount));
+                fund.Groups["acct"].Value, type.Groups["type"].Value.Trim(), rate, shares, nav, amount, Field(fields, columns, "Transaction Type")));
         }
 
         if (columns is null)

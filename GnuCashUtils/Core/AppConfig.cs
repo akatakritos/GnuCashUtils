@@ -11,29 +11,42 @@ public class AppConfig
 }
 
 /// <summary>
-/// Settings for importing New York Life fund CSVs. Each file is for one NYL account, picked from a dropdown of the
-/// children of <see cref="Parent"/>; the funds in the file are matched to that account's children by ticker.
+/// Settings for importing New York Life fund CSVs. One file can cover several NYL accounts: each row is matched to a
+/// child of <see cref="Parent"/> whose Account Code ends with the row's account number, then to that account's fund
+/// by ticker.
 /// </summary>
 public class NylConfig
 {
     /// <summary>Full name of the account whose children are the NYL accounts (e.g. one per IRA/SEP).</summary>
     public string Parent { get; set; } = "Assets:Current Assets:NY Life";
 
-    /// <summary>Checked in order; the first rule whose <see cref="NylRuleConfig.Match"/> hits the Transaction Type wins.</summary>
-    public List<NylRuleConfig> Rules { get; set; } = [];
+    /// <summary>
+    /// The offset accounts for each NYL account, keyed by the account's name (the child of
+    /// <see cref="Parent"/>, e.g. "Matt IRA"). Every account you import into needs an entry.
+    /// </summary>
+    public Dictionary<string, NylAccountConfig> Accounts { get; set; } = new();
+
 }
 
-public class NylRuleConfig
+/// <summary>
+/// Which account sits on the other side of each kind of purchase, as full GnuCash account names. All four are required
+/// so nothing is guessed; point two of them at the same account if they share one.
+/// </summary>
+public class NylAccountConfig
 {
-    /// <summary>Case-insensitive regex tested against the Transaction Type column (rate suffix removed).</summary>
-    public string Match { get; set; } = "";
+    /// <summary>INCOME REINVEST rows: reinvested dividends.</summary>
+    public string Dividends { get; set; } = "";
 
-    /// <summary>Full name of the account on the other side of the purchase (income, contribution source...).</summary>
-    public string Offset { get; set; } = "";
+    /// <summary>Contribution and automatic purchase rows: where the money comes from (income, or a cash/suspense account).</summary>
+    public string Purchases { get; set; } = "";
 
-    /// <summary>Transaction description. <c>{rate}</c> and <c>{year}</c> are replaced. Defaults to the Transaction Type text.</summary>
-    public string Description { get; set; } = "";
+    /// <summary>CAP GAIN REIN rows.</summary>
+    public string LongTermCapGains { get; set; } = "";
+
+    /// <summary>STCG REIN rows.</summary>
+    public string ShortTermCapGains { get; set; } = "";
 }
+
 
 public class ApiConfig
 {

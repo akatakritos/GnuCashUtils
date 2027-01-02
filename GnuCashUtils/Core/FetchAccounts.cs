@@ -21,11 +21,11 @@ public class FetchAccounts : IRequestHandler<FetchAccountsRequest, List<Account>
     {
         using var connection = _dbConnectionFactory.GetConnection();
         var result = await Task.Run(() => connection.Query<AccountDto>(
-            @"with recursive cte as (select a.guid, a.name as full_name, a.name, a.parent_guid
+            @"with recursive cte as (select a.guid, a.name as full_name, a.name, a.parent_guid, a.code
                        from accounts a
                                 join accounts p on a.parent_guid = p.guid and p.name = 'Root Account'
                        union
-                       select a.guid, concat(cte.full_name, ':', a.name) as full_name, a.name, a.parent_guid
+                       select a.guid, concat(cte.full_name, ':', a.name) as full_name, a.name, a.parent_guid, a.code
                        from accounts a
                                 join cte on a.parent_guid = cte.guid)
 select *
@@ -52,6 +52,7 @@ from cte order by full_name"));
         public string Name { get; set; } = "";
         public string ParentGuid { get; set; } = "";
         public string FullName { get; set; } = "";
+        public string? Code { get; set; }
 
         public Account ToAccount(Account? parent)
         {
@@ -63,6 +64,7 @@ from cte order by full_name"));
                 Children = [],
                 FullName = FullName,
                 Name = Name,
+                Code = Code ?? "",
             };
 
             return account;

@@ -11,6 +11,9 @@ public partial class NylRowViewModel : ViewModelBase
     public DateOnly Date { get; }
     public string Ticker { get; }
     public string AccountNumber { get; }
+
+    /// <summary>The NY Life account found from the file's account number, or empty when none matched.</summary>
+    public string NylAccountName { get; }
     public string TransactionType { get; }
     public decimal Shares { get; }
     public decimal Nav { get; }
@@ -43,6 +46,7 @@ public partial class NylRowViewModel : ViewModelBase
         Date = csv.Date;
         Ticker = csv.Ticker;
         AccountNumber = csv.AccountNumber;
+        NylAccountName = resolution.NylAccount?.Name ?? "";
         TransactionType = csv.Rate is { } rate ? $"{csv.TransactionType} {rate}" : csv.TransactionType;
         Shares = csv.Shares;
         Nav = csv.Nav;

@@ -3,7 +3,6 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:nyl="clr-namespace:GnuCashUtils.Nyl"
-        xmlns:core="clr-namespace:GnuCashUtils.Core"
         xmlns:controls="clr-namespace:GnuCashUtils.Core.Controls"
         xmlns:categorization="clr-namespace:GnuCashUtils.Categorization"
         mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="600"
@@ -15,20 +14,8 @@
 
     <DockPanel Margin="8">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0 0 0 8" Spacing="8">
-            <TextBlock Text="Account" VerticalAlignment="Center" />
-            <ComboBox x:Name="NylAccountBox"
-                      ItemsSource="{Binding NylAccounts}"
-                      SelectedItem="{Binding SelectedNylAccount}"
-                      MinWidth="160">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="core:Account">
-                        <TextBlock Text="{Binding Name}" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
             <Button Content="Open NYL CSV" Click="OpenCsvButton_Click" />
-            <TextBlock Text="{Binding FileAccountNumbers, StringFormat='Acct {0}'}" VerticalAlignment="Center"
-                       IsVisible="{Binding FileAccountNumbers, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Text="{Binding CsvFilePath}" VerticalAlignment="Center" />
             <CheckBox Content="Show only errors" IsChecked="{Binding ShowOnlyErrors}" VerticalAlignment="Center" />
         </StackPanel>
 
@@ -38,7 +25,8 @@
             <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" />
         </StackPanel>
 
-        <DataGrid x:Name="NylDataGrid" Classes="compact"
+        <DataGrid x:Name="NylDataGrid"
+                  Classes="compact"
                   ItemsSource="{Binding Rows}"
                   CanUserReorderColumns="True"
                   CanUserResizeColumns="True">
@@ -59,6 +47,7 @@
 
                 <DataGridTextColumn Header="Date" Binding="{Binding Date, StringFormat='{}{0:yyyy-MM-dd}'}"
                                     IsReadOnly="True" Width="110" />
+                <DataGridTextColumn Header="Account" Binding="{Binding NylAccountName}" IsReadOnly="True" Width="150" />
                 <DataGridTextColumn Header="Fund" Binding="{Binding Ticker}" IsReadOnly="True" Width="84" />
                 <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="165" />
 

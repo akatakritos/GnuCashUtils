@@ -117,6 +117,19 @@ public class ConfigValidatorTests : IDisposable
     }
 
     [Fact]
+    public void ANylAccountMustNameAllFourOffsets()
+    {
+        var config = Valid();
+        config.Nyl.Accounts["Matt IRA"] = new NylAccountConfig { Dividends = "Income:Dividends", Purchases = "Assets:Cash" };
+
+        var problems = ConfigValidator.Validate(config);
+
+        problems.Should().HaveCount(2);
+        problems.Should().Contain(p => p.Contains("Matt IRA") && p.Contains("long_term_cap_gains"));
+        problems.Should().Contain(p => p.Contains("Matt IRA") && p.Contains("short_term_cap_gains"));
+    }
+
+    [Fact]
     public void AMissingDatabaseFileIsReported()
     {
         var config = Valid();

@@ -16,6 +16,9 @@ public class Account
     public string Name { get; init; } = "";
     public string ParentGuid { get; init; } = "";
     public string FullName { get; init; } = "";
+
+    /// <summary>The GnuCash "Account Code" field. Used here for NY Life account / fund numbers.</summary>
+    public string Code { get; init; } = "";
     public List<Account> Children { get; init; } = [];
     
     public override string ToString() => FullName;

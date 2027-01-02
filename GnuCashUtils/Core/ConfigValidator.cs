@@ -66,24 +66,13 @@ public static class ConfigValidator
         if (string.IsNullOrWhiteSpace(nyl.Parent))
             problems.Add("nyl: parent is required.");
 
-        for (var i = 0; i < nyl.Rules.Count; i++)
+        foreach (var (name, account) in nyl.Accounts)
         {
-            var rule = nyl.Rules[i];
-            var label = $"nyl rule #{i + 1}";
-            if (string.IsNullOrWhiteSpace(rule.Match))
-                problems.Add($"{label}: match is required.");
-            else
-                try
-                {
-                    _ = new Regex(rule.Match);
-                }
-                catch (ArgumentException ex)
-                {
-                    problems.Add($"{label}: match is not a valid regular expression ({ex.Message}).");
-                }
-
-            if (string.IsNullOrWhiteSpace(rule.Offset))
-                problems.Add($"{label}: offset is required.");
+            var label = $"nyl account '{name}'";
+            if (string.IsNullOrWhiteSpace(account.Dividends)) problems.Add($"{label}: dividends is required.");
+            if (string.IsNullOrWhiteSpace(account.Purchases)) problems.Add($"{label}: purchases is required.");
+            if (string.IsNullOrWhiteSpace(account.LongTermCapGains)) problems.Add($"{label}: long_term_cap_gains is required.");
+            if (string.IsNullOrWhiteSpace(account.ShortTermCapGains)) problems.Add($"{label}: short_term_cap_gains is required.");
         }
     }
 
