@@ -11,8 +11,12 @@ test:
     dotnet test GnuCashUtils.UiTests
 
 # Package the macOS .app bundle into artifacts/
-publish:
+package:
     scripts/package-mac.sh
+
+# Package the app and install it to /Applications, replacing the existing copy
+publish: package
+    scripts/deploy-mac.sh
 
 # Copy dev config + database (dev/home) from the primary checkout into this worktree
 init-worktree:
