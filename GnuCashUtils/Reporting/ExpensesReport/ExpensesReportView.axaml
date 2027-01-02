@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:expenses="clr-namespace:GnuCashUtils.Reporting.ExpensesReport"
+             xmlns:shared="clr-namespace:GnuCashUtils.Reporting.Shared"
+             mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="420"
+             x:Class="GnuCashUtils.Reporting.ExpensesReport.ExpensesReportView"
+             x:DataType="expenses:ExpensesReportViewModel"
+             Padding="8">
+    <Design.DataContext>
+        <expenses:ExpensesReportViewModel />
+    </Design.DataContext>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
+        <TextBlock Grid.Row="0" TextWrapping="Wrap"
+                   Text="Where the money went: spending over time, a pie chart of the biggest categories, and how it compares with an earlier period." />
+
+        <shared:DateRangeView Grid.Row="1" x:Name="DateRange" DataContext="{Binding Range}" />
+
+        <StackPanel Grid.Row="2" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Compare with:" VerticalAlignment="Center" />
+                <ComboBox x:Name="CompareBox" ItemsSource="{Binding CompareOptions}" SelectedItem="{Binding SelectedCompare}" MinWidth="200" />
+                <CheckBox x:Name="GroupBox" IsChecked="{Binding GroupByCategory}"
+                          Content="Combine sub-accounts into their category" Margin="12,0,0,0" />
+            </StackPanel>
+            <TextBlock x:Name="RangeError" Text="Set a start date on or before the end date, and pick at least one account."
+                       Classes="error"
+                       IsVisible="{Binding !ExecuteCommand.CanExecute^}" />
+        </StackPanel>
+
+        <shared:AccountSelectionView Grid.Row="3" x:Name="AccountList" DataContext="{Binding Accounts}" />
+    </Grid>
+</UserControl>

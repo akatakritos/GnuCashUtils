@@ -9,6 +9,8 @@ using GnuCashUtils.Core.Toasts;
 using GnuCashUtils.Nyl;
 using GnuCashUtils.Prices;
 using GnuCashUtils.Reporting;
+using GnuCashUtils.Reporting.CashFlowReport;
+using GnuCashUtils.Reporting.ExpensesReport;
 using GnuCashUtils.Reporting.InvestmentReport;
 using GnuCashUtils.Reporting.TransactionReport;
 using GnuCashUtils.Reporting.ValueOverTime;
@@ -111,6 +113,10 @@ sealed class Program
         services.AddTransient<IViewFor<InvestmentReportViewModel>, InvestmentReportView>();
         services.AddTransient<IReport, ValueOverTimeViewModel>();
         services.AddTransient<IViewFor<ValueOverTimeViewModel>, ValueOverTimeView>();
+        services.AddTransient<IReport, ExpensesReportViewModel>();
+        services.AddTransient<IViewFor<ExpensesReportViewModel>, ExpensesReportView>();
+        services.AddTransient<IReport, CashFlowReportViewModel>();
+        services.AddTransient<IViewFor<CashFlowReportViewModel>, CashFlowReportView>();
         
         services.AddTransient<IViewFor<RulesScreenViewModel>, RulesScreen>();
         services.AddTransient<RulesScreenViewModel>();

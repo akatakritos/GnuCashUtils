@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expenses</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; color: #333; font-size: 14px; }
+        h1 { font-size: 1.5rem; margin-bottom: 0.25rem; border-bottom: 2px solid #333; padding-bottom: 0.5rem; }
+        h2 { font-size: 1.1rem; margin: 2rem 0 0.5rem; }
+        .sub { color: #777; margin-bottom: 1.2rem; }
+        .cards { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
+        .card { border: 1px solid #ddd; border-radius: 8px; padding: 0.7rem 1.1rem; min-width: 190px; }
+        .card .label { color: #777; font-size: 0.8rem; }
+        .card .value { font-size: 1.5rem; font-weight: 700; }
+        .card .hint { color: #777; font-size: 0.8rem; }
+        .up { color: #c62828; }
+        .down { color: #2e7d32; }
+        .key { display: flex; gap: 1.4rem; margin: 0.4rem 0; }
+        .key .item { display: flex; align-items: center; gap: 0.4rem; }
+        .swatch { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+        .pie { display: flex; flex-wrap: wrap; align-items: center; gap: 2rem; }
+        .legend { flex: 1; min-width: 280px; max-width: 460px; }
+        .legend .item { display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0; border-bottom: 1px solid #f0f0f0; }
+        .legend .name { flex: 1; }
+        .legend .share { color: #777; width: 3.5rem; text-align: right; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 0.3rem 0.6rem; text-align: right; border-bottom: 1px solid #e6e6e6; }
+        th:first-child, td:first-child { text-align: left; }
+        th { background: #f2f2f2; font-size: 0.85rem; }
+        tr.total td { font-weight: 700; border-top: 2px solid #333; }
+        .box { border-radius: 6px; padding: 0.6rem 1rem; margin: 1rem 0; background: #fff8e1; border: 1px solid #f0dc9a; }
+        .small { font-size: 0.8rem; color: #777; }
+        #tip { position: absolute; display: none; pointer-events: none; background: #fff; border: 1px solid #bbb; border-radius: 6px; padding: 0.5rem 0.7rem;
+               box-shadow: 0 2px 8px rgba(0,0,0,0.18); font-size: 12px; min-width: 170px; z-index: 10; }
+        #tip .head { font-weight: 700; margin-bottom: 0.25rem; }
+        #tip .row { display: flex; justify-content: space-between; gap: 1rem; }
+    </style>
+</head>
+<body>
+    <h1>Expenses</h1>
+    <div class="sub">{{Period}}{{#if HasComparison}}, compared with {{PreviousPeriod}}{{/if}}</div>
+
+    {{#if HasNotes}}
+    <div class="box"><ul>{{#each Notes}}<li>{{this}}</li>{{/each}}</ul></div>
+    {{/if}}
+
+    <div class="cards">
+        <div class="card"><div class="label">Spent</div><div class="value">{{Total}}</div><div class="hint">{{Period}}</div></div>
+        {{#if HasComparison}}
+        <div class="card"><div class="label">Before</div><div class="value">{{PreviousTotal}}</div><div class="hint">{{PreviousPeriod}}</div></div>
+        <div class="card"><div class="label">Change</div><div class="value {{ChangeClass}}">{{Change}}</div><div class="hint">{{#if ChangeClass}}{{else}}no change{{/if}}</div></div>
+        {{/if}}
+    </div>
+
+    <div id="tip"></div>
+
+    <h2>Spending over time</h2>
+    {{#if HasComparison}}
+    <div class="key">
+        <span class="item"><span class="swatch" style="background:#1976D2"></span>{{Period}}</span>
+        <span class="item"><span class="swatch" style="background:#B0BEC5"></span>{{PreviousPeriod}}</span>
+    </div>
+    {{/if}}
+    <div id="bars"></div>
+
+    <h2>Where it went</h2>
+    <div class="pie">
+        <div id="pie"></div>
+        <div class="legend">
+            {{#each Legend}}
+            <div class="item"><span class="swatch" style="background:{{Color}}"></span><span class="name">{{Name}}</span><span>{{Amount}}</span><span class="share">{{Share}}</span></div>
+            {{/each}}
+        </div>
+    </div>
+
+    <h2>By category</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Category</th>
+                <th>Spent</th>
+                <th>Share</th>
+                {{#if HasComparison}}<th>Before</th><th>Change</th>{{/if}}
+            </tr>
+        </thead>
+        <tbody>
+        {{#each Rows}}
+            <tr>
+                <td>{{Name}}</td>
+                <td>{{Amount}}</td>
+                <td>{{Share}}</td>
+                {{#if ../HasComparison}}<td>{{Previous}}</td><td class="{{ChangeClass}}">{{Change}}</td>{{/if}}
+            </tr>
+        {{/each}}
+            <tr class="total">
+                <td>Total</td>
+                <td>{{Total}}</td>
+                <td></td>
+                {{#if HasComparison}}<td>{{PreviousTotal}}</td><td class="{{ChangeClass}}">{{Change}}</td>{{/if}}
+            </tr>
+        </tbody>
+    </table>
+    <p class="small">Red means more was spent than in the comparison period, green means less. Hover over the charts for the numbers.</p>
+
+<script type="application/json" id="chart-data">{{{ChartJson}}}</script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+<script>
+(function () {
+    var bars = document.getElementById('bars');
+    var pie = document.getElementById('pie');
+    if (typeof d3 === 'undefined') {
+        var msg = '<p class="small">The charts need an internet connection to load d3 (from cdn.jsdelivr.net). The table below still works.</p>';
+        bars.innerHTML = msg;
+        pie.innerHTML = msg;
+        return;
+    }
+
+    var data = JSON.parse(document.getElementById('chart-data').textContent);
+    var money = d3.format('$,.0f');
+    var money2 = d3.format('$,.2f');
+    var tip = d3.select('#tip');
+    var font = '-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif';
+    var CURRENT = '#1976D2', PREVIOUS = '#B0BEC5';
+    function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+
+    function showTip(event, html) {
+        tip.html(html).style('display', 'block');
+        var node = tip.node();
+        var left = event.pageX + 16;
+        if (event.clientX + node.offsetWidth + 24 > window.innerWidth) left = event.pageX - node.offsetWidth - 16;
+        tip.style('left', left + 'px').style('top', (event.pageY + 12) + 'px');
+    }
+    function hideTip() { tip.style('display', 'none'); }
+
+    // ---- Spending over time ----
+    (function () {
+        var b = data.buckets, n = b.length;
+        var W = 1000, H = 320, m = { top: 16, right: 16, bottom: 46, left: 72 };
+        var x = d3.scaleBand(d3.range(n), [m.left, W - m.right]).paddingInner(0.18).paddingOuter(0.05);
+        var keys = data.hasPrevious ? ['previous', 'amount'] : ['amount'];
+        var inner = d3.scaleBand(keys, [0, x.bandwidth()]).padding(0.06);
+
+        var vals = [0];
+        b.forEach(function (d) { vals.push(d.amount); if (d.previous !== null && d.previous !== undefined) vals.push(d.previous); });
+        var top = d3.max(vals), bottom = d3.min(vals);
+        var y = d3.scaleLinear([bottom, top > 0 ? top : 1], [H - m.bottom, m.top]).nice();
+
+        var svg = d3.select(bars).append('svg').attr('viewBox', [0, 0, W, H]).attr('width', '100%').style('font-family', font);
+
+        svg.append('g').attr('transform', 'translate(' + m.left + ',0)')
+            .call(d3.axisLeft(y).ticks(6).tickSize(-(W - m.left - m.right)).tickFormat(function (v) { return v === 0 ? '$0' : '$' + d3.format('~s')(v); }))
+            .call(function (g) { g.select('.domain').remove(); g.selectAll('line').attr('stroke', '#e6e6e6'); g.selectAll('text').attr('fill', '#666').attr('font-size', 11); });
+
+        var step = Math.ceil(n / 12);
+        svg.append('g').attr('transform', 'translate(0,' + y(0) + ')')
+            .call(d3.axisBottom(x).tickValues(d3.range(0, n, step)).tickFormat(function (i) { return b[i].label; }).tickSizeOuter(0))
+            .call(function (g) { g.select('.domain').attr('stroke', '#999'); g.selectAll('text').attr('fill', '#666').attr('font-size', 11); });
+
+        var groups = svg.append('g').selectAll('g').data(b).join('g').attr('transform', function (d, i) { return 'translate(' + x(i) + ',0)'; });
+        groups.selectAll('rect').data(function (d) { return keys.map(function (k) { return { key: k, value: d[k] }; }); }).join('rect')
+            .attr('x', function (d) { return inner(d.key); }).attr('width', inner.bandwidth())
+            .attr('y', function (d) { return d.value >= 0 ? y(d.value) : y(0); })
+            .attr('height', function (d) { return Math.abs(y(d.value) - y(0)); })
+            .attr('fill', function (d) { return d.key === 'amount' ? CURRENT : PREVIOUS; });
+
+        // A full-height strip per bucket so thin bars are easy to hover
+        svg.append('g').selectAll('rect').data(b).join('rect')
+            .attr('x', function (d, i) { return x(i) - (x.step() - x.bandwidth()) / 2; }).attr('width', x.step())
+            .attr('y', m.top).attr('height', H - m.top - m.bottom).attr('fill', 'transparent')
+            .on('mousemove', function (event, d) {
+                var html = '<div class="head">' + esc(d.label) + '</div>' +
+                    '<div class="row"><span>Spent</span><strong>' + money2(d.amount) + '</strong></div>';
+                if (data.hasPrevious) {
+                    html += '<div class="row"><span>' + esc(d.previousLabel) + '</span><span>' + money2(d.previous) + '</span></div>';
+                }
+                showTip(event, html);
+            })
+            .on('mouseleave', hideTip);
+    })();
+
+    // ---- Pie ----
+    (function () {
+        var slices = data.slices;
+        if (!slices.length) { pie.innerHTML = '<p class="small">Nothing was spent in this period.</p>'; return; }
+
+        var S = 340, R = S / 2 - 6;
+        var svg = d3.select(pie).append('svg').attr('width', S).attr('height', S).attr('viewBox', [-S / 2, -S / 2, S, S]).style('font-family', font);
+        var arcs = d3.pie().sort(null).value(function (s) { return s.amount; })(slices);
+        var arc = d3.arc().innerRadius(R * 0.56).outerRadius(R).padAngle(0.012).cornerRadius(2);
+        var total = d3.sum(slices, function (s) { return s.amount; });
+
+        svg.append('g').selectAll('path').data(arcs).join('path')
+            .attr('d', arc).attr('fill', function (a) { return a.data.color; })
+            .on('mousemove', function (event, a) {
+                showTip(event, '<div class="head"><span class="swatch" style="background:' + esc(a.data.color) + '"></span> ' + esc(a.data.name) + '</div>' +
+                    '<div class="row"><span>Spent</span><strong>' + money2(a.data.amount) + '</strong></div>' +
+                    '<div class="row"><span>Share</span><span>' + esc(a.data.share) + '</span></div>');
+            })
+            .on('mouseleave', hideTip);
+
+        svg.append('text').attr('text-anchor', 'middle').attr('y', -2).attr('font-size', 22).attr('font-weight', 700).attr('fill', '#333').text(money(total));
+        svg.append('text').attr('text-anchor', 'middle').attr('y', 18).attr('font-size', 12).attr('fill', '#777').text('spent');
+    })();
+})();
+</script>
+</body>
+</html>

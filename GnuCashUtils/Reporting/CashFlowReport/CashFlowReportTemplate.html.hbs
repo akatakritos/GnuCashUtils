@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cash Flow</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; color: #333; font-size: 14px; }
+        h1 { font-size: 1.5rem; margin-bottom: 0.25rem; border-bottom: 2px solid #333; padding-bottom: 0.5rem; }
+        h2 { font-size: 1.1rem; margin: 2rem 0 0.5rem; }
+        .sub { color: #777; margin-bottom: 1.2rem; }
+        .cards { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
+        .card { border: 1px solid #ddd; border-radius: 8px; padding: 0.7rem 1.1rem; min-width: 170px; }
+        .card .label { color: #777; font-size: 0.8rem; }
+        .card .value { font-size: 1.5rem; font-weight: 700; }
+        .up { color: #c62828; }
+        .down { color: #2e7d32; }
+        .tables { display: flex; flex-wrap: wrap; gap: 2rem; }
+        .tables > div { flex: 1; min-width: 320px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 0.3rem 0.6rem; text-align: right; border-bottom: 1px solid #e6e6e6; }
+        th:first-child, td:first-child { text-align: left; }
+        th { background: #f2f2f2; font-size: 0.85rem; }
+        .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 6px; }
+        .box { border-radius: 6px; padding: 0.6rem 1rem; margin: 1rem 0; background: #fff8e1; border: 1px solid #f0dc9a; }
+        .small { font-size: 0.8rem; color: #777; }
+        #tip { position: absolute; display: none; pointer-events: none; background: #fff; border: 1px solid #bbb; border-radius: 6px; padding: 0.5rem 0.7rem;
+               box-shadow: 0 2px 8px rgba(0,0,0,0.18); font-size: 12px; min-width: 170px; z-index: 10; }
+        #tip .head { font-weight: 700; margin-bottom: 0.25rem; }
+        #tip .row { display: flex; justify-content: space-between; gap: 1rem; }
+    </style>
+</head>
+<body>
+    <h1>Cash Flow</h1>
+    <div class="sub">{{Period}}. Where income went: spending, savings and investments, and debt.</div>
+
+    {{#if HasNotes}}
+    <div class="box"><ul>{{#each Notes}}<li>{{this}}</li>{{/each}}</ul></div>
+    {{/if}}
+
+    <div class="cards">
+        <div class="card"><div class="label">Income</div><div class="value">{{Income}}</div></div>
+        <div class="card"><div class="label">Expenses</div><div class="value">{{Expenses}}</div></div>
+        <div class="card"><div class="label">Left over</div><div class="value {{LeftOverClass}}">{{LeftOver}}</div></div>
+        <div class="card"><div class="label">Savings rate</div><div class="value">{{SavingsRate}}</div></div>
+    </div>
+
+    <div id="tip"></div>
+    <div id="chart"></div>
+
+    <h2>The numbers</h2>
+    <div class="tables">
+        <div>
+            <table>
+                <thead><tr><th>Money in</th><th>Amount</th><th>Share</th></tr></thead>
+                <tbody>
+                {{#each MoneyIn}}
+                    <tr><td><span class="swatch" style="background:{{Color}}"></span>{{Name}}</td><td>{{Amount}}</td><td>{{Share}}</td></tr>
+                {{/each}}
+                </tbody>
+            </table>
+        </div>
+        <div>
+            <table>
+                <thead><tr><th>Money out</th><th>Amount</th><th>Share</th></tr></thead>
+                <tbody>
+                {{#each MoneyOut}}
+                    <tr><td><span class="swatch" style="background:{{Color}}"></span>{{Name}}</td><td>{{Amount}}</td><td>{{Share}}</td></tr>
+                {{/each}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <p class="small">Shares are of all the money coming in. Hover over the diagram for the numbers on any flow.</p>
+
+<script type="application/json" id="chart-data">{{{ChartJson}}}</script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-sankey@0.12.3/dist/d3-sankey.min.js" integrity="sha384-SM54CE5h+qdDI046d2Y5ym7wq1kq4uxcQ1cqGq5/+5jrE5tPLeDJSq711Q8sIska" crossorigin="anonymous"></script>
+<script>
+(function () {
+    var host = document.getElementById('chart');
+    if (typeof d3 === 'undefined' || typeof d3.sankey === 'undefined') {
+        host.innerHTML = '<p class="small">The diagram needs an internet connection to load d3 (from cdn.jsdelivr.net). The tables below still work.</p>';
+        return;
+    }
+
+    var data = JSON.parse(document.getElementById('chart-data').textContent);
+    if (!data.nodes.length) { host.innerHTML = '<p class="small">Nothing to draw.</p>'; return; }
+
+    var money = d3.format('$,.0f');
+    var money2 = d3.format('$,.2f');
+    var pct = d3.format('.0%');
+    var tip = d3.select('#tip');
+    function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+    function share(v) { return data.total > 0 ? pct(v / data.total) : ''; }
+
+    // Make room for as many rows as the tallest end needs
+    var hasIn = {}, hasOut = {};
+    data.links.forEach(function (l) { hasOut[l.source] = true; hasIn[l.target] = true; });
+    var sources = data.nodes.filter(function (n) { return !hasIn[n.id]; }).length;
+    var sinks = data.nodes.filter(function (n) { return !hasOut[n.id]; }).length;
+
+    var W = 1000, H = Math.max(440, Math.max(sources, sinks) * 34 + 40), ML = 220, MR = 260;
+    var sankey = d3.sankey().nodeId(function (d) { return d.id; }).nodeWidth(16).nodePadding(26)
+        .extent([[ML, 24], [W - MR, H - 6]]);
+    var graph = sankey({
+        nodes: data.nodes.map(function (n) { return Object.assign({}, n); }),
+        links: data.links.map(function (l) { return Object.assign({}, l); })
+    });
+
+    var svg = d3.select(host).append('svg').attr('viewBox', [0, 0, W, H]).attr('width', '100%')
+        .style('font-family', '-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif');
+
+    // Each flow fades from the color of where it starts to where it ends
+    var defs = svg.append('defs');
+    graph.links.forEach(function (l, i) {
+        var g = defs.append('linearGradient').attr('id', 'flow' + i).attr('gradientUnits', 'userSpaceOnUse')
+            .attr('x1', l.source.x1).attr('x2', l.target.x0);
+        g.append('stop').attr('offset', '0%').attr('stop-color', l.source.color);
+        g.append('stop').attr('offset', '100%').attr('stop-color', l.target.color);
+    });
+
+    function showTip(event, html) {
+        tip.html(html).style('display', 'block');
+        var node = tip.node();
+        var left = event.pageX + 16;
+        if (event.clientX + node.offsetWidth + 24 > window.innerWidth) left = event.pageX - node.offsetWidth - 16;
+        tip.style('left', left + 'px').style('top', (event.pageY + 12) + 'px');
+    }
+    function hideTip() { tip.style('display', 'none'); }
+
+    svg.append('g').attr('fill', 'none').selectAll('path').data(graph.links).join('path')
+        .attr('d', d3.sankeyLinkHorizontal())
+        .attr('stroke', function (l, i) { return 'url(#flow' + i + ')'; })
+        .attr('stroke-width', function (l) { return Math.max(1, l.width); })
+        .attr('stroke-opacity', 0.45)
+        .on('mouseover', function () { d3.select(this).attr('stroke-opacity', 0.75); })
+        .on('mousemove', function (event, l) {
+            showTip(event, '<div class="head">' + esc(l.source.label) + ' \u2192 ' + esc(l.target.label) + '</div>' +
+                '<div class="row"><span>Amount</span><strong>' + money2(l.value) + '</strong></div>' +
+                '<div class="row"><span>Of money in</span><span>' + esc(share(l.value)) + '</span></div>');
+        })
+        .on('mouseleave', function () { d3.select(this).attr('stroke-opacity', 0.45); hideTip(); });
+
+    svg.append('g').selectAll('rect').data(graph.nodes).join('rect')
+        .attr('x', function (d) { return d.x0; }).attr('y', function (d) { return d.y0; })
+        .attr('width', function (d) { return d.x1 - d.x0; }).attr('height', function (d) { return Math.max(1, d.y1 - d.y0); })
+        .attr('fill', function (d) { return d.color; })
+        .on('mousemove', function (event, d) {
+            showTip(event, '<div class="head">' + esc(d.label) + '</div>' +
+                '<div class="row"><span>Total</span><strong>' + money2(d.value) + '</strong></div>' +
+                '<div class="row"><span>Of money in</span><span>' + esc(share(d.value)) + '</span></div>');
+        })
+        .on('mouseleave', hideTip);
+
+    // Labels: to the left of where money comes in, to the right of where it ends up, and above the nodes in between
+    // (there isn't room beside those without running into the next column)
+    function side(d) { return !d.targetLinks.length ? 'left' : !d.sourceLinks.length ? 'right' : 'above'; }
+    svg.append('g').attr('font-size', 12).selectAll('text').data(graph.nodes).join('text')
+        .attr('x', function (d) { return side(d) === 'left' ? d.x0 - 8 : side(d) === 'right' ? d.x1 + 8 : (d.x0 + d.x1) / 2; })
+        .attr('y', function (d) { return side(d) === 'above' ? d.y0 - 7 : (d.y0 + d.y1) / 2; })
+        .attr('dy', function (d) { return side(d) === 'above' ? '0' : '0.35em'; })
+        .attr('text-anchor', function (d) { return side(d) === 'left' ? 'end' : side(d) === 'right' ? 'start' : 'middle'; })
+        .attr('fill', '#333')
+        .style('paint-order', 'stroke').attr('stroke', '#fff').attr('stroke-width', 3).attr('stroke-linejoin', 'round')
+        .style('pointer-events', 'none')
+        .text(function (d) { return d.label + '  ' + money(d.value) + (share(d.value) ? ' (' + share(d.value) + ')' : ''); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:cashFlow="clr-namespace:GnuCashUtils.Reporting.CashFlowReport"
+             xmlns:shared="clr-namespace:GnuCashUtils.Reporting.Shared"
+             mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="420"
+             x:Class="GnuCashUtils.Reporting.CashFlowReport.CashFlowReportView"
+             x:DataType="cashFlow:CashFlowReportViewModel"
+             Padding="8">
+    <Design.DataContext>
+        <cashFlow:CashFlowReportViewModel />
+    </Design.DataContext>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
+        <TextBlock Grid.Row="0" TextWrapping="Wrap"
+                   Text="A Sankey diagram of where your income went: to expenses, to savings and investments, or to paying down debt. Include the income, expense, asset and liability accounts you want to see." />
+
+        <shared:DateRangeView Grid.Row="1" x:Name="DateRange" DataContext="{Binding Range}" />
+
+        <StackPanel Grid.Row="2" Spacing="6">
+            <CheckBox x:Name="GroupBox" IsChecked="{Binding GroupByCategory}"
+                      Content="Combine sub-accounts into their category" />
+            <CheckBox x:Name="CardsBox" IsChecked="{Binding CardsPaidInFull}"
+                      Content="I pay my credit cards in full (don't show card payments as debt)" />
+            <TextBlock x:Name="RangeError" Text="Set a start date on or before the end date, and pick at least one account."
+                       Classes="error"
+                       IsVisible="{Binding !ExecuteCommand.CanExecute^}" />
+        </StackPanel>
+
+        <shared:AccountSelectionView Grid.Row="3" x:Name="AccountList" DataContext="{Binding Accounts}" />
+    </Grid>
+</UserControl>

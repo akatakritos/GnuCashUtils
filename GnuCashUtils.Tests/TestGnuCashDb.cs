@@ -29,6 +29,7 @@ public sealed class TestGnuCashDb : IDisposable
                 CREATE TABLE prices(guid text(32) PRIMARY KEY NOT NULL, commodity_guid text(32) NOT NULL, currency_guid text(32) NOT NULL, date text(19) NOT NULL, source text(2048), type text(2048), value_num bigint NOT NULL, value_denom bigint NOT NULL);
                 CREATE TABLE accounts(guid text(32) PRIMARY KEY NOT NULL, name text(2048) NOT NULL, account_type text(2048) NOT NULL, commodity_guid text(32), commodity_scu integer NOT NULL, non_std_scu integer NOT NULL, parent_guid text(32), code text(2048), description text(2048), hidden integer, placeholder integer);
                 CREATE TABLE splits(guid text(32) PRIMARY KEY NOT NULL, tx_guid text(32) NOT NULL, account_guid text(32) NOT NULL, memo text(2048) NOT NULL, action text(2048) NOT NULL, reconcile_state text(1) NOT NULL, reconcile_date text(19), value_num bigint NOT NULL, value_denom bigint NOT NULL, quantity_num bigint NOT NULL, quantity_denom bigint NOT NULL, lot_guid text(32));
+                CREATE TABLE transactions(guid text(32) PRIMARY KEY NOT NULL, currency_guid text(32) NOT NULL, num text(2048) NOT NULL, post_date text(19), enter_date text(19), description text(2048));
                 CREATE TABLE gnclock ( Hostname varchar(255), PID int );
                 """);
         }
@@ -52,12 +53,37 @@ public sealed class TestGnuCashDb : IDisposable
         return this;
     }
 
-    public TestGnuCashDb WithAccount(string guid, string commodityGuid, string name = "acct")
+    public TestGnuCashDb WithAccount(string guid, string commodityGuid, string name = "acct",
+        string accountType = "MUTUAL", string? parentGuid = null, bool placeholder = false)
     {
         using var c = Open();
         c.Execute(
-            "insert into accounts values (@guid, @name, 'MUTUAL', @commodityGuid, 1000, 0, null, '', '', 0, 0)",
-            new { guid, name, commodityGuid });
+            "insert into accounts values (@guid, @name, @accountType, @commodityGuid, 1000, 0, @parentGuid, '', '', 0, @placeholder)",
+            new { guid, name, accountType, commodityGuid, parentGuid, placeholder = placeholder ? 1 : 0 });
+        return this;
+    }
+
+    /// <summary>The ROOT account every other account hangs off. Reports that build full account names need it.</summary>
+    public TestGnuCashDb WithRootAccount(string guid = "root") =>
+        WithAccount(guid, "usd", "Root Account", "ROOT");
+
+    /// <param name="postDate">As GnuCash stores it, e.g. "2026-03-05 10:59:00".</param>
+    public TestGnuCashDb WithTransaction(string guid, string postDate, string description = "")
+    {
+        using var c = Open();
+        c.Execute(
+            "insert into transactions values (@guid, 'usd', '', @postDate, @postDate, @description)",
+            new { guid, postDate, description });
+        return this;
+    }
+
+    /// <summary>A split of a transaction with a money value (quantity is the same amount).</summary>
+    public TestGnuCashDb WithValueSplit(string txGuid, string accountGuid, long valueNum, long valueDenom)
+    {
+        using var c = Open();
+        c.Execute(
+            "insert into splits values (@guid, @txGuid, @accountGuid, '', '', 'n', null, @valueNum, @valueDenom, @valueNum, @valueDenom, null)",
+            new { guid = Guid.NewGuid().ToString("N"), txGuid, accountGuid, valueNum, valueDenom });
         return this;
     }
 

@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:shared="clr-namespace:GnuCashUtils.Reporting.Shared"
+             mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="80"
+             x:Class="GnuCashUtils.Reporting.Shared.DateRangeView"
+             x:DataType="shared:ReportDateRange">
+    <Design.DataContext>
+        <shared:ReportDateRange />
+    </Design.DataContext>
+
+    <StackPanel Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="From:" VerticalAlignment="Center" />
+            <CalendarDatePicker x:Name="FromPicker" SelectedDate="{Binding From}" />
+            <TextBlock Text="To:" VerticalAlignment="Center" Margin="8,0,0,0" />
+            <CalendarDatePicker x:Name="ToPicker" SelectedDate="{Binding To}" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="ThisMonthButton" Content="This month" Command="{Binding ThisMonthCommand}" />
+            <Button x:Name="LastMonthButton" Content="Last month" Command="{Binding LastMonthCommand}" />
+            <Button x:Name="ThisYearButton" Content="This year" Command="{Binding ThisYearCommand}" />
+            <Button x:Name="LastYearButton" Content="Last year" Command="{Binding LastYearCommand}" />
+            <Button x:Name="Last12MonthsButton" Content="Last 12 months" Command="{Binding Last12MonthsCommand}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

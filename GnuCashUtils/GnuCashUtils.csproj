@@ -92,6 +92,14 @@
         <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         <TargetPath>ValueOverTimeTemplate.html.hbs</TargetPath>
       </None>
+      <None Update="Reporting/ExpensesReport/ExpensesReportTemplate.html.hbs">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <TargetPath>ExpensesReportTemplate.html.hbs</TargetPath>
+      </None>
+      <None Update="Reporting/CashFlowReport/CashFlowReportTemplate.html.hbs">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <TargetPath>CashFlowReportTemplate.html.hbs</TargetPath>
+      </None>
       <None Update="Reporting/InvestmentReport/InvestmentReportTemplate.html.hbs">
         <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         <TargetPath>InvestmentReportTemplate.html.hbs</TargetPath>

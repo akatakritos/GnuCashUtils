@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:shared="clr-namespace:GnuCashUtils.Reporting.Shared"
+             mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="250"
+             x:Class="GnuCashUtils.Reporting.Shared.AccountSelectionView"
+             x:DataType="shared:AccountSelection">
+    <Design.DataContext>
+        <shared:AccountSelection />
+    </Design.DataContext>
+
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="6">
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+            <TextBlock Grid.Column="0" Text="Accounts:" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" x:Name="SummaryText" Text="{Binding Summary}" Classes="muted" VerticalAlignment="Center" />
+            <Button Grid.Column="2" x:Name="SelectAllButton" Content="All" Command="{Binding SelectAllCommand}" />
+            <Button Grid.Column="3" x:Name="SelectNoneButton" Content="None" Command="{Binding SelectNoneCommand}" />
+        </Grid>
+
+        <TextBox Grid.Row="1" x:Name="FilterBox" Text="{Binding Filter}" PlaceholderText="Filter accounts" />
+
+        <Border Grid.Row="2" Classes="card" Padding="6,4">
+            <ScrollViewer>
+                <ItemsControl x:Name="AccountList" ItemsSource="{Binding Visible}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="shared:AccountChoice">
+                            <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding FullName}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>
